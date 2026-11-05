@@ -252,7 +252,7 @@ export const ImportButton = ({
         <Upload className="h-4 w-4 mr-1" /> {label}
       </Button>
       <Dialog open={open} onOpenChange={closeDialog}>
-        <DialogContent className={stage === "preview" ? "max-w-4xl" : undefined}>
+        <DialogContent className={stage === "preview" ? "max-w-[min(95vw,72rem)] w-full overflow-hidden" : undefined}>
           <DialogHeader>
             <DialogTitle>
               {stage === "upload"
@@ -300,12 +300,12 @@ export const ImportButton = ({
                 </Badge>
               </div>
 
-              <div className="max-h-[420px] overflow-auto border rounded-md">
+              <div className="max-h-[420px] w-full max-w-full min-w-0 overflow-auto border rounded-md">
                 <table className="w-full text-xs">
                   <thead className="bg-muted sticky top-0">
                     <tr>
                       <th className="text-left px-2 py-1.5 w-14">Row</th>
-                      <th className="text-left px-2 py-1.5 w-24">Status</th>
+                      <th className="text-left px-2 py-1.5 min-w-[160px]">Status</th>
                       {previewColumns.map(c => (
                         <th key={c} className="text-left px-2 py-1.5 whitespace-nowrap">{c}</th>
                       ))}
@@ -321,7 +321,7 @@ export const ImportButton = ({
                             {bad ? (
                               <span className="text-destructive flex items-start gap-1" title={rs.errors.join("; ")}>
                                 <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
-                                <span className="line-clamp-2">{rs.errors.join("; ")}</span>
+                                <span className="whitespace-normal">{rs.errors.join("; ")}</span>
                               </span>
                             ) : (
                               <span className="text-green-700 flex items-center gap-1">
@@ -330,7 +330,7 @@ export const ImportButton = ({
                             )}
                           </td>
                           {previewColumns.map(c => (
-                            <td key={c} className="px-2 py-1.5 align-top max-w-[200px] truncate" title={rs.row[c] ?? ""}>
+                            <td key={c} className="px-2 py-1.5 align-top max-w-[180px] truncate" title={rs.row[c] ?? ""}>
                               {rs.row[c] ?? ""}
                             </td>
                           ))}

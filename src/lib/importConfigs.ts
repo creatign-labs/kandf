@@ -220,6 +220,13 @@ const R = {
   unit: "Unit",
 } as const;
 const RECIPE_UNITS = ["ml", "g", "pieces"];
+export function normalizeUnit(v: string | undefined | null): string {
+  const u = (v || "").trim().toLowerCase().replace(/\.$/, "");
+  if (["pc", "pcs", "piece", "pieces"].includes(u)) return "pieces";
+  if (["gm", "gms", "gram", "grams", "gr"].includes(u)) return "g";
+  if (["millilitre", "milliliter", "millilitres", "milliliters"].includes(u)) return "ml";
+  return u;
+}
 
 let inventoryCache: Promise<Map<string, { id: string; unit: string }>> | null = null;
 const loadInventory = () => {
@@ -258,7 +265,7 @@ export const recipesImport = {
     if (codeClash) return `Code "${code}" is used for two different recipes`;
     const ing = (r[R.ingredient] || "").trim();
     const qty = (r[R.qty] || "").trim();
-    const unit = (r[R.unit] || "").trim().toLowerCase();
+    const unit = normalizeUnit(r[R.unit]);
     if (!ing) {
       if (qty || unit) return "Ingredient Name is missing";
       return null;
@@ -291,7 +298,7 @@ export const recipesImport = {
       if (ing) {
         const item = inv.get(ing.toLowerCase())!;
         const id = item.id;
-        const unit = (r[R.unit] || "").trim().toLowerCase() || "g";
+        const unit = normalizeUnit(r[R.unit]) || "g";
         const qty = Number(r[R.qty]);
         const existing = g.ingredients.find(x => x.inventory_id === id);
         if (existing) existing.quantity_per_student += qty;
@@ -402,7 +409,7 @@ export const inventoryImport = {
   templateHint: "Unit: ml, g or pieces. Closing Stock and Required Stock are numbers (leave empty for 0).",
   validateRow: (r: Record<string, string>, _i: number, all: Record<string, string>[]) => {
     if (r[I.name].length > 100) return "Item name must be 100 characters or less";
-    if (!["ml", "g", "pieces"].includes(r[I.unit].trim().toLowerCase())) return "Unit must be ml, g or pieces";
+    if (!["ml", "g", "pieces"].includes(normalizeUnit(r[I.unit]))) return "Unit must be ml, g or pieces";
     if (!isNonNegNum(r[I.stock] || "")) return "Closing Stock must be a number 0 or above";
     if (!isNonNegNum(r[I.required] || "")) return "Required Stock must be a number 0 or above";
     const n = r[I.name].trim().toLowerCase();
@@ -412,7 +419,7 @@ export const inventoryImport = {
   buildPayload: (rows: Record<string, string>[]) =>
     rows.map(r => ({
       name: r[I.name].trim(),
-      unit: r[I.unit].trim().toLowerCase(),
+      unit: normalizeUnit(r[I.unit]),
       current_stock: toNum(r[I.stock]),
       required_stock: toNum(r[I.required]),
       reorder_level: 10,

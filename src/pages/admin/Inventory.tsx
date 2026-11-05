@@ -340,7 +340,7 @@ const Inventory = () => {
                   }))}
                 />
               )}
-              {roles?.isAdmin && (
+              {roles?.can("manage_inventory") && (
                 <ImportButton
                   table="inventory"
                   label="Import Inventory"

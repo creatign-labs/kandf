@@ -15,6 +15,8 @@ import { toast } from "@/hooks/use-toast";
 import { ProfileDropdown } from "@/components/ProfileDropdown";
 import { NotificationBell } from "@/components/NotificationBell";
 import knfLogo from "@/assets/knf-logo.png.asset.json";
+import { useUserRoles } from "@/hooks/useUserRoles";
+import { STAFF_NAV, hasAny } from "@/lib/staffAccess";
 
 interface HeaderProps {
   role?: "public" | "student" | "admin" | "chef" | "super_admin" | "vendor" | "inventory_manager";
@@ -191,8 +193,17 @@ export const Header = ({ role = "public", userName, logoLink = true, hideNav = f
     }
   };
 
-  const navItems = getNavItems();
-  const mobileNavItems = getMobileNavItems();
+  // Non-admin staff (e.g. inventory managers) see a menu built from the permissions they were given.
+  const { data: access } = useUserRoles();
+  const isStaffOnly = (role === "admin" || role === "super_admin" || role === "inventory_manager") && !!access && !access.isAdmin;
+  const staffNav: NavItem[] = isStaffOnly && !hideNav
+    ? [
+        ...(access!.roles.includes("inventory_manager") ? inventoryManagerNavItems.map((i) => ({ ...i, label: "Home" })) : []),
+        ...STAFF_NAV.filter((n) => hasAny(access!.permissions, n.keys)).map(({ keys: _k, ...n }) => n),
+      ]
+    : [];
+  const navItems = isStaffOnly ? staffNav : getNavItems();
+  const mobileNavItems = isStaffOnly ? staffNav : getMobileNavItems();
 
   const handleLogout = async () => {
     try {

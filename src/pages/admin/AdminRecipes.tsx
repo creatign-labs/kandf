@@ -350,7 +350,7 @@ const AdminRecipes = () => {
                 })}
               />
             )}
-            {roles?.isAdmin && (
+            {roles?.can("manage_recipes") && (
               <ImportButton
                 table="recipes"
                 label="Import Recipes"

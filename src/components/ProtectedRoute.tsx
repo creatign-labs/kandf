@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { BakeryLoader } from './BakeryLoader';
+import { permissionsForPath } from '@/lib/staffAccess';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -96,7 +97,23 @@ export const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) 
           .eq('user_id', session.user.id)
           .in('role', rolesToCheck);
         
-        if (roleError || !roles || roles.length === 0) {
+        // Staff (e.g. inventory managers) may open specific admin pages when the
+        // matching permission is switched on in Staff → Permissions.
+        let permitted = false;
+        if (requiredRole === 'admin' && (!roles || roles.length === 0)) {
+          const keys = permissionsForPath(window.location.pathname);
+          if (keys) {
+            const { data: perms } = await supabase
+              .from('staff_permissions')
+              .select('permission_key')
+              .eq('user_id', session.user.id)
+              .eq('is_enabled', true)
+              .in('permission_key', keys);
+            permitted = !!perms && perms.length > 0;
+          }
+        }
+
+        if (!permitted && (roleError || !roles || roles.length === 0)) {
           if (requiredRole === 'vendor') {
             const { data: vendorProfile } = await supabase
               .from('vendor_profiles')

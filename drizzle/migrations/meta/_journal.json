@@ -29,6 +29,13 @@
       "when": 1792124474908,
       "tag": "0003_delete_recipes_rpc",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793879232004,
+      "tag": "0004_staff_permission_policies",
+      "breakpoints": true
     }
   ]
 }

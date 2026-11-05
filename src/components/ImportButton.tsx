@@ -252,7 +252,7 @@ export const ImportButton = ({
         <Upload className="h-4 w-4 mr-1" /> {label}
       </Button>
       <Dialog open={open} onOpenChange={closeDialog}>
-        <DialogContent className={stage === "preview" ? "max-w-4xl" : undefined}>
+        <DialogContent className={stage === "preview" ? "max-w-[min(95vw,72rem)] w-full overflow-hidden" : undefined}>
           <DialogHeader>
             <DialogTitle>
               {stage === "upload"
@@ -300,7 +300,7 @@ export const ImportButton = ({
                 </Badge>
               </div>
 
-              <div className="max-h-[420px] overflow-auto border rounded-md">
+              <div className="max-h-[420px] w-full max-w-full overflow-auto border rounded-md">
                 <table className="w-full text-xs">
                   <thead className="bg-muted sticky top-0">
                     <tr>
@@ -330,7 +330,7 @@ export const ImportButton = ({
                             )}
                           </td>
                           {previewColumns.map(c => (
-                            <td key={c} className="px-2 py-1.5 align-top max-w-[200px] truncate" title={rs.row[c] ?? ""}>
+                            <td key={c} className="px-2 py-1.5 align-top max-w-[180px] truncate" title={rs.row[c] ?? ""}>
                               {rs.row[c] ?? ""}
                             </td>
                           ))}

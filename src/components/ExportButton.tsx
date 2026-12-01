@@ -9,6 +9,7 @@ interface ExportButtonProps {
   variant?: "default" | "outline" | "ghost" | "secondary";
   size?: "default" | "sm" | "lg" | "icon";
   className?: string;
+  label?: string;
 }
 
 /** Turn snake_case keys into readable headers: student_code -> Student Code */
@@ -24,7 +25,8 @@ export const ExportButton = ({
   columns,
   variant = "outline",
   size = "sm",
-  className
+  className,
+  label = "Export Excel"
 }: ExportButtonProps) => {
   const exportToExcel = () => {
     if (!data || data.length === 0) return;
@@ -60,7 +62,7 @@ export const ExportButton = ({
       className={className}
     >
       <Download className="h-4 w-4 mr-1" />
-      Export Excel
+      {label}
     </Button>
   );
 };

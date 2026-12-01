@@ -96,21 +96,8 @@ const AdminRecipes = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("recipes")
-        .select("*, course_recipes(courses(id, title)), modules(id, title)")
+        .select("*, course_recipes(courses(id, title)), modules(id, title), recipe_ingredients(id, quantity_per_student, unit, notes, inventory(name, unit))")
         .order("title");
-      if (error) throw error;
-      return data;
-    },
-  });
-
-  // Export rows mirror the bulk-import template exactly: one row per ingredient.
-  const { data: recipeExportRows } = useQuery({
-    queryKey: ["admin-recipes-export"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("recipe_ingredients")
-        .select("quantity_per_student, unit, recipes(title, recipe_code, video_url), inventory(name)")
-        .order("recipe_id");
       if (error) throw error;
       return data;
     },
@@ -157,16 +144,9 @@ const AdminRecipes = () => {
     });
   }, [inventoryItems, ingredientUsage]);
 
-  const { data: ingredientCounts } = useQuery({
-    queryKey: ["recipe-ingredient-counts"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("recipe_ingredients").select("recipe_id");
-      if (error) throw error;
-      const counts: Record<string, number> = {};
-      data?.forEach((ri) => { counts[ri.recipe_id] = (counts[ri.recipe_id] || 0) + 1; });
-      return counts;
-    },
-  });
+  const ingredientCounts: Record<string, number> = Object.fromEntries(
+    (recipes || []).map((r: any) => [r.id, (r.recipe_ingredients || []).length])
+  );
 
   const createRecipeMutation = useMutation({
     mutationFn: async () => {
@@ -320,9 +300,10 @@ const AdminRecipes = () => {
             >
               <Trash2 className="h-4 w-4" /> Delete All
             </Button>
-            {roles?.isSuperAdmin && (
+            {(
               <ExportButton
-                filename="recipes"
+                filename="all-recipes"
+                label="Download All Recipes"
                 columns={[
                   { key: "Recipe Title", label: "Recipe Title" },
                   { key: "Recipe Code", label: "Recipe Code" },
@@ -332,7 +313,7 @@ const AdminRecipes = () => {
                   { key: "Unit", label: "Unit" },
                 ]}
                 data={(recipes || []).flatMap((r: any) => {
-                  const ings = (recipeExportRows || []).filter((ri: any) => ri.recipes?.title === r.title);
+                  const ings = (r.recipe_ingredients || []).map((ri: any) => ({ ...ri, inventory: ri.inventory }));
                   const base = {
                     "Recipe Title": r.title,
                     "Recipe Code": r.recipe_code ?? "",
@@ -702,14 +683,33 @@ const AdminRecipes = () => {
                   <p className="text-muted-foreground">{selectedRecipe.description}</p>
                 </div>
               )}
-              {selectedRecipe?.ingredients && (
+              <div>
+                <h4 className="font-semibold mb-2">Ingredients (per student)</h4>
+                {((selectedRecipe as any)?.recipe_ingredients || []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No ingredients linked yet.</p>
+                ) : (
+                  <div className="rounded-md border border-border overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted/50"><tr><th className="text-left p-2">Ingredient</th><th className="text-right p-2">Quantity</th><th className="text-left p-2">Unit</th></tr></thead>
+                      <tbody>
+                        {((selectedRecipe as any).recipe_ingredients as any[]).map((ri) => (
+                          <tr key={ri.id} className="border-t border-border">
+                            <td className="p-2">{ri.inventory?.name ?? "—"}{ri.notes ? <span className="block text-xs text-muted-foreground">{ri.notes}</span> : null}</td>
+                            <td className="p-2 text-right">{ri.quantity_per_student}</td>
+                            <td className="p-2">{ri.unit || ri.inventory?.unit || ""}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+              {((selectedRecipe as any)?.course_recipes || []).length > 0 && (
                 <div>
-                  <h4 className="font-semibold mb-2">Ingredients</h4>
-                  <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
-                    {(selectedRecipe.ingredients as string[]).map((ingredient: string, index: number) => (
-                      <li key={index}>{ingredient}</li>
-                    ))}
-                  </ul>
+                  <h4 className="font-semibold mb-2">Courses</h4>
+                  <div className="flex flex-wrap gap-1">
+                    {(selectedRecipe as any).course_recipes.map((cr: any) => cr.courses).filter(Boolean).map((c: any) => <Badge key={c.id} variant="outline">{c.title}</Badge>)}
+                  </div>
                 </div>
               )}
               {selectedRecipe?.instructions && (

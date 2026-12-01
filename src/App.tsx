@@ -1,101 +1,105 @@
+import { lazy, Suspense } from "react";
+import { BakeryLoader } from "@/components/BakeryLoader";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
-import Home from "./pages/Home";
-import About from "./pages/About";
-import Contact from "./pages/Contact";
-import StudentDashboard from "./pages/StudentDashboard";
-import AdminDashboard from "./pages/AdminDashboard";
-import ChefDashboard from "./pages/ChefDashboard";
-import Login from "./pages/Login";
-import SignupDisabled from "./pages/SignupDisabled";
-import Courses from "./pages/Courses";
-import CourseDetail from "./pages/CourseDetail";
-import Enroll from "./pages/Enroll";
-import Enquiry from "./pages/Enquiry";
-import Payment from "./pages/Payment";
-import AdvancePayment from "./pages/AdvancePayment";
-import PaymentSuccess from "./pages/PaymentSuccess";
-import PublicPayment from "./pages/PublicPayment";
-import MyCourse from "./pages/student/MyCourse";
-import OnlineClasses from "./pages/student/OnlineClasses";
-import RecipeDetail from "./pages/student/RecipeDetail";
-import MyBookings from "./pages/student/MyBookings";
-import Notifications from "./pages/student/Notifications";
-import Feedback from "./pages/student/Feedback";
-import Certificates from "./pages/student/Certificates";
-import Resume from "./pages/student/Resume";
-import Jobs from "./pages/student/Jobs";
-import Onboarding from "./pages/student/Onboarding";
-import CoursePayment from "./pages/student/CoursePayment";
-import SchedulePayment from "./pages/student/SchedulePayment";
-import AwaitingApproval from "./pages/student/AwaitingApproval";
-import ChangePassword from "./pages/student/ChangePassword";
-import AccountOnHold from "./pages/student/AccountOnHold";
-import AccountRejected from "./pages/student/AccountRejected";
-import Leads from "./pages/admin/Leads";
-import Students from "./pages/admin/Students";
-import StudentDetailsPage from "./pages/admin/StudentDetails";
-import AdminCourses from "./pages/admin/Courses";
-import Inventory from "./pages/admin/Inventory";
-import InventoryManagerDashboard from "./pages/InventoryManagerDashboard";
-import IngredientsInventory from "./pages/admin/IngredientsInventory";
-import RecipeInventory from "./pages/admin/RecipeInventory";
-import AdminNotifications from "./pages/admin/Notifications";
-import Batches from "./pages/admin/Batches";
-import Staff from "./pages/admin/Staff";
+const Home = lazy(() => import("./pages/Home"));
+const About = lazy(() => import("./pages/About"));
+const Contact = lazy(() => import("./pages/Contact"));
+const StudentDashboard = lazy(() => import("./pages/StudentDashboard"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const ChefDashboard = lazy(() => import("./pages/ChefDashboard"));
+const Login = lazy(() => import("./pages/Login"));
+const SignupDisabled = lazy(() => import("./pages/SignupDisabled"));
+const Courses = lazy(() => import("./pages/Courses"));
+const CourseDetail = lazy(() => import("./pages/CourseDetail"));
+const Enroll = lazy(() => import("./pages/Enroll"));
+const Enquiry = lazy(() => import("./pages/Enquiry"));
+const Payment = lazy(() => import("./pages/Payment"));
+const AdvancePayment = lazy(() => import("./pages/AdvancePayment"));
+const PaymentSuccess = lazy(() => import("./pages/PaymentSuccess"));
+const PublicPayment = lazy(() => import("./pages/PublicPayment"));
+const MyCourse = lazy(() => import("./pages/student/MyCourse"));
+const OnlineClasses = lazy(() => import("./pages/student/OnlineClasses"));
+const RecipeDetail = lazy(() => import("./pages/student/RecipeDetail"));
+const MyBookings = lazy(() => import("./pages/student/MyBookings"));
+const Notifications = lazy(() => import("./pages/student/Notifications"));
+const Feedback = lazy(() => import("./pages/student/Feedback"));
+const Certificates = lazy(() => import("./pages/student/Certificates"));
+const Resume = lazy(() => import("./pages/student/Resume"));
+const Jobs = lazy(() => import("./pages/student/Jobs"));
+const Onboarding = lazy(() => import("./pages/student/Onboarding"));
+const CoursePayment = lazy(() => import("./pages/student/CoursePayment"));
+const SchedulePayment = lazy(() => import("./pages/student/SchedulePayment"));
+const AwaitingApproval = lazy(() => import("./pages/student/AwaitingApproval"));
+const ChangePassword = lazy(() => import("./pages/student/ChangePassword"));
+const AccountOnHold = lazy(() => import("./pages/student/AccountOnHold"));
+const AccountRejected = lazy(() => import("./pages/student/AccountRejected"));
+const Leads = lazy(() => import("./pages/admin/Leads"));
+const Students = lazy(() => import("./pages/admin/Students"));
+const StudentDetailsPage = lazy(() => import("./pages/admin/StudentDetails"));
+const AdminCourses = lazy(() => import("./pages/admin/Courses"));
+const Inventory = lazy(() => import("./pages/admin/Inventory"));
+const InventoryManagerDashboard = lazy(() => import("./pages/InventoryManagerDashboard"));
+const IngredientsInventory = lazy(() => import("./pages/admin/IngredientsInventory"));
+const RecipeInventory = lazy(() => import("./pages/admin/RecipeInventory"));
+const AdminNotifications = lazy(() => import("./pages/admin/Notifications"));
+const Batches = lazy(() => import("./pages/admin/Batches"));
+const Staff = lazy(() => import("./pages/admin/Staff"));
 
-import InventoryChecklist from "./pages/admin/InventoryChecklist";
-import DailyInventoryRequirements from "./pages/admin/DailyInventoryRequirements";
-import RecipeIngredients from "./pages/admin/RecipeIngredients";
-import AdminRecipes from "./pages/admin/AdminRecipes";
-import SuperAdminManagement from "./pages/admin/SuperAdminManagement";
-import SuperAdminDashboard from "./pages/admin/SuperAdminDashboard";
-import ApprovalCenter from "./pages/admin/ApprovalCenter";
-import Financials from "./pages/admin/Financials";
-import AuditLogs from "./pages/admin/AuditLogs";
-import StudentPaymentStatus from "./pages/admin/StudentPaymentStatus";
-import BookingRecipeAssignment from "./pages/admin/BookingRecipeAssignment";
-import RecipeBatchManagement from "./pages/admin/RecipeBatchManagement";
-import AdminEnrollments from "./pages/admin/Enrollments";
-import JobApplicationsReview from "./pages/admin/JobApplicationsReview";
-import Attendance from "./pages/chef/Attendance";
-import ChefRecipes from "./pages/chef/Recipes";
-import InventoryUsage from "./pages/chef/InventoryUsage";
-import DailyIngredients from "./pages/chef/DailyIngredients";
-import RequiredStock from "./pages/chef/RequiredStock";
-import Schedule from "./pages/chef/Schedule";
-import ChefNotifications from "./pages/chef/Notifications";
-import NotFound from "./pages/NotFound";
-import Profile from "./pages/student/Profile";
-import VendorDashboard from "./pages/vendor/VendorDashboard";
-import VendorJobs from "./pages/vendor/VendorJobs";
-import JobForm from "./pages/vendor/JobForm";
-import JobApplications from "./pages/vendor/JobApplications";
-import ReleasedApplications from "./pages/vendor/ReleasedApplications";
-import VendorProfile from "./pages/vendor/VendorProfile";
-import VendorSignup from "./pages/vendor/VendorSignup";
-import VendorAwaitingApproval from "./pages/vendor/VendorAwaitingApproval";
-import VendorPayment from "./pages/vendor/VendorPayment";
-import VendorPaymentSuccess from "./pages/vendor/VendorPaymentSuccess";
-import VendorPaymentFailed from "./pages/vendor/VendorPaymentFailed";
-import VendorPaymentCancelled from "./pages/vendor/VendorPaymentCancelled";
-import VendorApprovals from "./pages/admin/VendorApprovals";
-import PurchaseOrders from "./pages/admin/PurchaseOrders";
-import BatchCalendar from "./pages/admin/BatchCalendar";
-import LeadPaymentSetup from "./pages/admin/LeadPaymentSetup";
-import RequiredDailyIngredients from "./pages/admin/RequiredDailyIngredients";
-import AttendanceManagement from "./pages/admin/AttendanceManagement";
-import EmailLogs from "./pages/admin/EmailLogs";
-import AfterClassReports from "./pages/admin/AfterClassReports";
+const InventoryChecklist = lazy(() => import("./pages/admin/InventoryChecklist"));
+const DailyInventoryRequirements = lazy(() => import("./pages/admin/DailyInventoryRequirements"));
+const RecipeIngredients = lazy(() => import("./pages/admin/RecipeIngredients"));
+const AdminRecipes = lazy(() => import("./pages/admin/AdminRecipes"));
+const SuperAdminManagement = lazy(() => import("./pages/admin/SuperAdminManagement"));
+const SuperAdminDashboard = lazy(() => import("./pages/admin/SuperAdminDashboard"));
+const ApprovalCenter = lazy(() => import("./pages/admin/ApprovalCenter"));
+const Financials = lazy(() => import("./pages/admin/Financials"));
+const AuditLogs = lazy(() => import("./pages/admin/AuditLogs"));
+const StudentPaymentStatus = lazy(() => import("./pages/admin/StudentPaymentStatus"));
+const BookingRecipeAssignment = lazy(() => import("./pages/admin/BookingRecipeAssignment"));
+const RecipeBatchManagement = lazy(() => import("./pages/admin/RecipeBatchManagement"));
+const AdminEnrollments = lazy(() => import("./pages/admin/Enrollments"));
+const JobApplicationsReview = lazy(() => import("./pages/admin/JobApplicationsReview"));
+const Attendance = lazy(() => import("./pages/chef/Attendance"));
+const ChefRecipes = lazy(() => import("./pages/chef/Recipes"));
+const InventoryUsage = lazy(() => import("./pages/chef/InventoryUsage"));
+const DailyIngredients = lazy(() => import("./pages/chef/DailyIngredients"));
+const RequiredStock = lazy(() => import("./pages/chef/RequiredStock"));
+const Schedule = lazy(() => import("./pages/chef/Schedule"));
+const ChefNotifications = lazy(() => import("./pages/chef/Notifications"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const Profile = lazy(() => import("./pages/student/Profile"));
+const VendorDashboard = lazy(() => import("./pages/vendor/VendorDashboard"));
+const VendorJobs = lazy(() => import("./pages/vendor/VendorJobs"));
+const JobForm = lazy(() => import("./pages/vendor/JobForm"));
+const JobApplications = lazy(() => import("./pages/vendor/JobApplications"));
+const ReleasedApplications = lazy(() => import("./pages/vendor/ReleasedApplications"));
+const VendorProfile = lazy(() => import("./pages/vendor/VendorProfile"));
+const VendorSignup = lazy(() => import("./pages/vendor/VendorSignup"));
+const VendorAwaitingApproval = lazy(() => import("./pages/vendor/VendorAwaitingApproval"));
+const VendorPayment = lazy(() => import("./pages/vendor/VendorPayment"));
+const VendorPaymentSuccess = lazy(() => import("./pages/vendor/VendorPaymentSuccess"));
+const VendorPaymentFailed = lazy(() => import("./pages/vendor/VendorPaymentFailed"));
+const VendorPaymentCancelled = lazy(() => import("./pages/vendor/VendorPaymentCancelled"));
+const VendorApprovals = lazy(() => import("./pages/admin/VendorApprovals"));
+const PurchaseOrders = lazy(() => import("./pages/admin/PurchaseOrders"));
+const BatchCalendar = lazy(() => import("./pages/admin/BatchCalendar"));
+const LeadPaymentSetup = lazy(() => import("./pages/admin/LeadPaymentSetup"));
+const RequiredDailyIngredients = lazy(() => import("./pages/admin/RequiredDailyIngredients"));
+const AttendanceManagement = lazy(() => import("./pages/admin/AttendanceManagement"));
+const EmailLogs = lazy(() => import("./pages/admin/EmailLogs"));
+const AfterClassReports = lazy(() => import("./pages/admin/AfterClassReports"));
 
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false, retry: 1 } },
+});
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -103,6 +107,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <Suspense fallback={<BakeryLoader fullPage />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/about" element={<About />} />
@@ -204,6 +209,7 @@ const App = () => (
           
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

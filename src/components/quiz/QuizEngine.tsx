@@ -50,18 +50,21 @@ export const QuizEngine = ({
     passed: boolean;
   } | null>(null);
 
-  // Fetch questions for this assessment
+  // Fetch questions for this assessment (without exposing correct answers)
   const { data: questions, isLoading } = useQuery({
     queryKey: ["quiz-questions", assessmentId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("questions")
-        .select("id, question_text, options, order_index")
-        .eq("assessment_id", assessmentId)
-        .order("order_index");
+      const { data, error } = await supabase.rpc("get_assessment_questions", {
+        p_assessment_id: assessmentId,
+      });
 
       if (error) throw error;
-      return (data as Question[]) || [];
+      return (data || []).map((q) => ({
+        id: q.id,
+        question_text: q.question_text,
+        options: Array.isArray(q.options) ? q.options.map(String) : [],
+        order_index: q.order_index,
+      })) as Question[];
     },
   });
 
@@ -153,50 +156,18 @@ export const QuizEngine = ({
     setIsSubmitting(true);
 
     try {
-      // Fetch correct answers and calculate score
-      const { data: questionsWithAnswers, error: fetchError } = await supabase
-        .from("questions")
-        .select("id, correct_answer, points")
-        .eq("assessment_id", assessmentId);
-
-      if (fetchError) throw fetchError;
-
-      let totalPoints = 0;
-      let earnedPoints = 0;
-
-      // Update each answer with is_correct status
-      for (const q of questionsWithAnswers || []) {
-        totalPoints += q.points;
-        const studentAnswer = answers[q.id];
-        const isCorrect = studentAnswer === q.correct_answer;
-
-        if (isCorrect) {
-          earnedPoints += q.points;
+      // Grade answers server-side without exposing correct_answer to the client
+      const { data: gradedRows, error: gradeError } = await supabase.rpc(
+        "submit_assessment_quiz",
+        {
+          p_student_assessment_id: studentAssessmentId,
+          p_answers: answers,
         }
+      );
 
-        if (studentAnswer) {
-          await supabase
-            .from("student_answers")
-            .update({ is_correct: isCorrect })
-            .eq("student_assessment_id", studentAssessmentId)
-            .eq("question_id", q.id);
-        }
-      }
-
-      const score = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
-      const passed = score >= passingScore;
-
-      // Update student_assessment with final score
-      const { error: updateError } = await supabase
-        .from("student_assessments")
-        .update({
-          status: "completed",
-          score: score,
-          completed_at: new Date().toISOString(),
-        })
-        .eq("id", studentAssessmentId);
-
-      if (updateError) throw updateError;
+      if (gradeError) throw gradeError;
+      const graded = gradedRows?.[0];
+      if (!graded) throw new Error("Failed to grade assessment");
 
       // Update enrollment progress
       const { data: { user } } = await supabase.auth.getUser();
@@ -233,10 +204,10 @@ export const QuizEngine = ({
       }
 
       setQuizResults({
-        score,
-        totalQuestions: questions.length,
-        correctAnswers: earnedPoints,
-        passed,
+        score: graded.score,
+        totalQuestions: graded.total_questions,
+        correctAnswers: graded.correct_answers,
+        passed: graded.passed,
       });
       setShowResults(true);
 

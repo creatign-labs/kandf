@@ -36,6 +36,20 @@
       "when": 1793879232004,
       "tag": "0004_staff_permission_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796161742868,
+      "tag": "0005_restrict_questions_rls_and_server_grading",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796161783737,
+      "tag": "0006_revoke_anon_execute_assessment_functions",
+      "breakpoints": true
     }
   ]
 }

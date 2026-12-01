@@ -3133,6 +3133,15 @@ export type Database = {
       }
       generate_student_id: { Args: { p_course_id: string }; Returns: string }
       generate_vendor_id: { Args: Record<PropertyKey, never>; Returns: string }
+      get_assessment_questions: {
+        Args: { p_assessment_id: string }
+        Returns: {
+          id: string
+          options: Json
+          order_index: number
+          question_text: string
+        }[]
+      }
       get_available_recipe_slots: {
         Args: { p_course_id: string; p_from_date?: string; p_recipe_id: string }
         Returns: {
@@ -3234,6 +3243,15 @@ export type Database = {
           p_used_by: string
         }
         Returns: undefined
+      }
+      submit_assessment_quiz: {
+        Args: { p_answers?: Json; p_student_assessment_id: string }
+        Returns: {
+          correct_answers: number
+          passed: boolean
+          score: number
+          total_questions: number
+        }[]
       }
       update_overdue_payments: {
         Args: Record<PropertyKey, never>

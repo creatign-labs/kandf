@@ -9,8 +9,10 @@ const toList = (v: string): string[] =>
     .map(s => s.trim())
     .filter(Boolean);
 
+/** Drops ₹, Rs, INR, "/-", thousands commas and spaces so "₹50,000" reads as 50000. */
+const stripMoney = (v: string) => (v || "").toString().replace(/₹|rs\.?|inr|\/-|,|\s/gi, "");
 const toNum = (v: string, def = 0): number => {
-  const n = Number((v || "").toString().trim());
+  const n = Number(stripMoney(v));
   return Number.isFinite(n) ? n : def;
 };
 
@@ -63,7 +65,7 @@ const parseTime = (v: string): string | null => {
   return `${h}:${min} ${ap}`;
 };
 
-const isNonNegNum = (v: string) => v.trim() === "" || (Number.isFinite(Number(v)) && Number(v) >= 0);
+const isNonNegNum = (v: string) => stripMoney(v) === "" || (Number.isFinite(Number(stripMoney(v))) && Number(stripMoney(v)) >= 0);
 
 // -------- COURSES --------
 // Columns mirror the "Add Course" form.
@@ -106,7 +108,7 @@ export const coursesImport = {
     if (!/^\d+$/.test(mo) || +mo > 12) return "Duration Months must be a whole number 0-12";
     if (!/^\d+$/.test(dy) || +dy > 31) return "Duration Days must be a whole number 0-31";
     if (+mo === 0 && +dy === 0) return "Duration is required (months or days above 0)";
-    const fee = Number(r[C.fee]);
+    const fee = toNum(r[C.fee], NaN);
     if (!Number.isFinite(fee) || fee <= 0) return "Base Fee must be a number above 0";
     if (!LEVELS.some(l => l.toLowerCase() === r[C.level].trim().toLowerCase())) return "Level must be Beginner, Intermediate or Advanced";
     const bad = badDays(parseDays(r[C.week]));
@@ -130,7 +132,7 @@ export const coursesImport = {
         description: "",
         duration: formatDuration(+(r[C.months] || 0), +(r[C.days] || 0)),
         level: LEVELS.find(l => l.toLowerCase() === r[C.level].trim().toLowerCase())!,
-        base_fee: Number(r[C.fee]),
+        base_fee: toNum(r[C.fee], NaN),
         days_of_week: parseDays(r[C.week]),
       },
       recipe_ids: [...new Set(toList(r[C.recipes]).map(c => map.get(c.toLowerCase())!))],
@@ -462,7 +464,7 @@ const STUDENT_ALIASES: Record<string, string[]> = {
 };
 const FULL_NAME_KEYS = ["name", "fullname", "studentname", "nameofthestudent", "nameofstudent", "candidatename"];
 /** "₹50,000", "Rs. 50000/-" and "50 000" all become "50000". */
-const cleanMoney = (v: string) => (v || "").replace(/₹|rs\.?|inr|\/-|,|\s/gi, "");
+const cleanMoney = stripMoney;
 type StudentLookups = { courses: Map<string, string>; emails: Set<string> };
 let studentLookups: Promise<StudentLookups> | null = null;
 const loadStudentLookups = () => {

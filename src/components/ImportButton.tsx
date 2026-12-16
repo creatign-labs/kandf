@@ -159,7 +159,12 @@ export const ImportButton = ({
     if (!file) return;
     setBusy(true);
     try {
-      const rows = (await readFileRows(file)).map(r => (prepareRow ? prepareRow(r) : r));
+      // Match headers to the template ignoring capitals, spaces and punctuation ("first name" = "First Name").
+      const loose = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const canon = new Map(templateColumns.map(c => [loose(c), c]));
+      const rows = (await readFileRows(file))
+        .map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [canon.get(loose(k)) ?? k, v])))
+        .map(r => (prepareRow ? prepareRow(r) : r));
       if (!rows.length) {
         toast({ title: "Empty file", variant: "destructive" });
         setBusy(false);

@@ -15,3 +15,4 @@
 - Edge functions run only by the scheduler start with `authenticateCronRequest` from `_shared/cron-auth.ts` and are scheduled with the HTTP schedule tools, never hand-written cron SQL with a key. Why: the old jobs used the public key, so anyone could trigger them.
 - Students and vendors never write `enrollments`, `bookings` (insert), `addon_purchases`, or their own status/approval columns directly; those go through RPCs or edge functions using server credentials, and RPCs taking `p_student_id` call `can_act_for_student`. Why: direct writes skipped payment, capacity and approval.
 - New account passwords come from `_shared/password.ts` (`generateSecurePassword`), never `Math.random`.
+- Spreadsheet imports read Excel date cells as YYYY-MM-DD (cellNF + SSF.parse_date_code in ImportButton), match headers ignoring case/spacing, and parse amounts with `stripMoney`/`toNum` (₹, Rs, commas). Why: real client sheets use their own formats and "7/1/26" date text is ambiguous.

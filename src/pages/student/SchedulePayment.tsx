@@ -161,6 +161,7 @@ const SchedulePayment = () => {
         'create-razorpay-order',
         {
           body: {
+            scheduleId: schedule.id,
             amount: Number(schedule.amount),
             currency: 'INR',
             receipt: `schedule_${schedule.id.substring(0, 8)}_${Date.now()}`,

@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { crypto } from "https://deno.land/std@0.190.0/crypto/mod.ts";
+import { fetchOrder, orderMatches, toPaise } from "../_shared/razorpay.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -52,7 +53,7 @@ serve(async (req) => {
     // Fetch the payment schedule to get enrollment_id
     const { data: schedule, error: scheduleError } = await supabase
       .from('payment_schedules')
-      .select('id, enrollment_id, status')
+      .select('id, enrollment_id, status, amount')
       .eq('id', scheduleId)
       .single();
 
@@ -66,6 +67,17 @@ serve(async (req) => {
         JSON.stringify({ success: true, message: 'Already paid' }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    // The order must have been created by our server for this exact instalment and amount
+    const order = await fetchOrder(razorpay_order_id);
+    if (!orderMatches(
+      order,
+      { type: 'public_payment_link', scheduleId: String(scheduleId) },
+      toPaise(schedule.amount),
+    )) {
+      console.error('Order does not match schedule:', razorpay_order_id, scheduleId);
+      throw new Error('This payment does not belong to this instalment');
     }
 
     // Update payment schedule status

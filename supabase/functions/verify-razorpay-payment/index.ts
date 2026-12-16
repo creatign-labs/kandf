@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
 import { createHmac } from "https://deno.land/std@0.177.0/node/crypto.ts";
 import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
+import { fetchOrder, orderMatches } from "../_shared/razorpay.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,10 +15,7 @@ const paymentSchema = z.object({
   razorpay_signature: z.string().min(1),
   courseId: z.string().uuid(),
   batchId: z.string().uuid(),
-  amount: z.number().positive(),
-  gstAmount: z.number().nonnegative(),
-  totalAmount: z.number().positive(),
-});
+}).passthrough();
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -71,9 +69,6 @@ serve(async (req) => {
       razorpay_signature,
       courseId,
       batchId,
-      amount,
-      gstAmount,
-      totalAmount
     } = validationResult.data;
     
     console.log('Verifying payment for user:', user.id);
@@ -87,7 +82,29 @@ serve(async (req) => {
       throw new Error('Invalid payment signature');
     }
 
-    console.log('Payment signature verified successfully');
+    // The order must be one our server created for this student, course and batch.
+    // The amounts recorded come from that order, never from the request.
+    const order = await fetchOrder(razorpay_order_id);
+    if (!orderMatches(order, { type: 'course_enrollment', studentId: user.id, courseId, batchId })) {
+      console.error('Order does not match this enrollment:', razorpay_order_id);
+      return new Response(
+        JSON.stringify({ error: 'This payment does not belong to this enrollment' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    const totalAmount = order.amount / 100;
+    const amount = Math.round((totalAmount / 1.18) * 100) / 100;
+    const gstAmount = Math.round((totalAmount - amount) * 100) / 100;
+
+    // A payment can only be used once
+    const { data: alreadyRecorded } = await supabase
+      .from('payments').select('id, enrollment_id').eq('stripe_payment_id', razorpay_payment_id).maybeSingle();
+    if (alreadyRecorded) {
+      return new Response(
+        JSON.stringify({ success: true, payment: alreadyRecorded, message: 'Already recorded' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     // Generate student ID using database function
     const { data: studentIdData, error: studentIdError } = await supabase

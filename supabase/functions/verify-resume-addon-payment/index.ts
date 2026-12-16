@@ -1,6 +1,9 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { crypto } from "https://deno.land/std@0.190.0/crypto/mod.ts";
+import { fetchOrder, orderMatches, toPaise } from "../_shared/razorpay.ts";
+
+const RESUME_ADDON_PRICE = 399;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -61,8 +64,20 @@ serve(async (req) => {
       throw new Error('Payment verification failed');
     }
 
-    // Update addon purchase status
-    const { error: updateError } = await supabase
+    // The order must be the resume-builder order our server created for this student
+    const order = await fetchOrder(razorpay_order_id);
+    if (!orderMatches(
+      order,
+      { addon_type: 'resume_builder', student_id: user.id },
+      toPaise(RESUME_ADDON_PRICE),
+    )) {
+      console.error('Order does not match resume builder purchase:', razorpay_order_id);
+      throw new Error('This payment does not belong to a resume builder purchase');
+    }
+
+    // Update addon purchase status (server credentials; students cannot write this themselves)
+    const db = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const { error: updateError } = await db
       .from('addon_purchases')
       .update({
         status: 'paid',

@@ -31,10 +31,13 @@ serve(async (req) => {
       throw new Error('Not authenticated');
     }
 
+    // Purchase records are written with server credentials; students cannot write them directly.
+    const db = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
     const RESUME_ADDON_PRICE = 399; // ₹399
 
     // Check if already purchased
-    const { data: existingPurchase } = await supabase
+    const { data: existingPurchase } = await db
       .from('addon_purchases')
       .select('*')
       .eq('student_id', user.id)
@@ -78,7 +81,7 @@ serve(async (req) => {
 
     // Create pending addon purchase record
     // First check if there's an existing pending record
-    const { data: existingPending } = await supabase
+    const { data: existingPending } = await db
       .from('addon_purchases')
       .select('id')
       .eq('student_id', user.id)
@@ -88,13 +91,13 @@ serve(async (req) => {
 
     if (existingPending) {
       // Update existing pending record
-      await supabase
+      await db
         .from('addon_purchases')
         .update({ updated_at: new Date().toISOString() })
         .eq('id', existingPending.id);
     } else {
       // Insert new pending record
-      await supabase
+      await db
         .from('addon_purchases')
         .insert({
           student_id: user.id,

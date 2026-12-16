@@ -22,7 +22,28 @@ serve(async (req) => {
     }
 
     const supabase = createClient(supabaseUrl, supabaseKey);
-    const { installmentId, amount: overrideAmount } = await req.json();
+
+    // Only signed-in staff who manage leads may create payment links
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    const { data: { user }, error: authError } = await supabase.auth.getUser(authHeader.replace(/^Bearer\s+/i, ''));
+    if (authError || !user) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    const [{ data: staffRoles }, { data: canManageLeads }] = await Promise.all([
+      supabase.from('user_roles').select('role').eq('user_id', user.id).in('role', ['admin', 'super_admin']),
+      supabase.rpc('has_permission', { _user_id: user.id, _permission_key: 'manage_leads' }),
+    ]);
+    if (!staffRoles?.length && canManageLeads !== true) {
+      return new Response(JSON.stringify({ error: 'Forbidden' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    const { installmentId, amount: requestedAmount } = await req.json();
 
     if (!installmentId) {
       return new Response(
@@ -52,8 +73,15 @@ serve(async (req) => {
       );
     }
 
-    // Use override amount if provided, otherwise use DB amount
-    const finalAmount = overrideAmount != null ? Number(overrideAmount) : installment.amount;
+    // The link is always for the saved instalment amount. If the screen shows a different
+    // (unsaved) amount, the plan has to be saved first.
+    const finalAmount = Number(installment.amount);
+    if (requestedAmount != null && Math.abs(Number(requestedAmount) - finalAmount) >= 1) {
+      return new Response(
+        JSON.stringify({ error: 'The instalment amount has changed. Save the payment plan, then generate the link again.' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     if (!finalAmount || finalAmount <= 0) {
       return new Response(

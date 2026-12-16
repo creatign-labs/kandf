@@ -3137,6 +3137,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      can_act_for_student: { Args: { p_student_id: string }; Returns: boolean }
       cancel_recipe_booking: {
         Args: { p_booking_id: string; p_student_id: string }
         Returns: {

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { fetchOrder, orderMatches, toPaise } from "../_shared/razorpay.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,6 +44,25 @@ serve(async (req) => {
     if (expected !== razorpay_signature) throw new Error("Payment signature verification failed");
 
     const admin = createClient(supabaseUrl, serviceKey);
+
+    // The order must be this vendor's registration order, for the full recorded amount
+    const { data: pending } = await admin
+      .from("vendor_payments")
+      .select("id, total_amount, status")
+      .eq("razorpay_order_id", razorpay_order_id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (!pending) throw new Error("Payment record not found");
+
+    const order = await fetchOrder(razorpay_order_id);
+    if (!orderMatches(
+      order,
+      { type: "vendor_registration", user_id: user.id },
+      toPaise(pending.total_amount),
+    )) {
+      console.error("Order does not match vendor payment:", razorpay_order_id);
+      throw new Error("This payment does not match the vendor registration fee");
+    }
 
     const { data: paymentRow, error: payErr } = await admin
       .from("vendor_payments")

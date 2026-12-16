@@ -2,6 +2,9 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
 import { createHmac } from "https://deno.land/std@0.168.0/node/crypto.ts";
 import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
+import { fetchOrder, orderMatches, toPaise } from "../_shared/razorpay.ts";
+
+const ADVANCE_AMOUNT = 2000;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -13,8 +16,7 @@ const paymentSchema = z.object({
   razorpay_payment_id: z.string().min(1),
   razorpay_signature: z.string().min(1),
   courseId: z.string().uuid(),
-  amount: z.number().positive(),
-});
+}).passthrough();
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -62,7 +64,7 @@ serve(async (req) => {
       );
     }
 
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, courseId, amount } = validationResult.data;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, courseId } = validationResult.data;
 
     console.log('Verifying advance payment for user:', user.id);
 
@@ -79,7 +81,30 @@ serve(async (req) => {
       );
     }
 
-    console.log('Signature verified, creating advance payment record');
+    // The order must be the advance our server created for this student and course
+    const order = await fetchOrder(razorpay_order_id);
+    if (!orderMatches(
+      order,
+      { type: 'advance_payment', studentId: user.id, courseId },
+      toPaise(ADVANCE_AMOUNT),
+    )) {
+      console.error('Order does not match this advance payment:', razorpay_order_id);
+      return new Response(
+        JSON.stringify({ error: 'This payment does not belong to this advance' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    const amount = order.amount / 100;
+
+    // A payment can only be used once
+    const { data: alreadyRecorded } = await supabase
+      .from('advance_payments').select('*').eq('razorpay_payment_id', razorpay_payment_id).maybeSingle();
+    if (alreadyRecorded) {
+      return new Response(
+        JSON.stringify({ success: true, advancePayment: alreadyRecorded, message: 'Already recorded' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     // Create advance payment record
     const { data: advancePayment, error: paymentError } = await supabase

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { generateSecurePassword } from "../_shared/password.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,13 +25,7 @@ interface ImportResult {
 const VALID_ROLES = new Set(["student", "chef", "admin", "super_admin", "inventory_manager", "vendor"]);
 
 function generatePassword(): string {
-  const chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const symbols = "!@#$%";
-  let pwd = "";
-  for (let i = 0; i < 10; i++) pwd += chars[Math.floor(Math.random() * chars.length)];
-  pwd += symbols[Math.floor(Math.random() * symbols.length)];
-  pwd += Math.floor(Math.random() * 10);
-  return pwd;
+  return generateSecurePassword(12);
 }
 
 async function sendCredentialEmail(email: string, firstName: string, password: string, loginUrl: string): Promise<boolean> {

@@ -57,6 +57,20 @@
       "when": 1797435938606,
       "tag": "0007_stock_consumption_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797436903351,
+      "tag": "0008_security_hardening_bookings_payments_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797437157338,
+      "tag": "0009_can_act_for_student_strict",
+      "breakpoints": true
     }
   ]
 }

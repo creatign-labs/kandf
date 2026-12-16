@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,6 +26,15 @@ function parseSlotStart(bookingDate: string, timeSlot: string): Date | null {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  // Only the scheduler may run this job
+  const unauthorized = authenticateCronRequest(req);
+  if (unauthorized) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: unauthorized.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -151,7 +161,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ success: true, sent_count: sent.length, sent }), {
+    return new Response(JSON.stringify({ success: true, sent_count: sent.length }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {

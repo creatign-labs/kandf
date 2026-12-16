@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
 import { createHmac } from "https://deno.land/std@0.177.0/node/crypto.ts";
 import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
+import { fetchOrder, orderMatches, toPaise } from "../_shared/razorpay.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -67,7 +68,7 @@ serve(async (req) => {
     // Load the schedule and confirm ownership
     const { data: schedule, error: schErr } = await supabase
       .from("payment_schedules")
-      .select("id, enrollment_id, student_id, status")
+      .select("id, enrollment_id, student_id, status, amount")
       .eq("id", schedule_id)
       .single();
     if (schErr || !schedule) {
@@ -79,6 +80,26 @@ serve(async (req) => {
     if (schedule.student_id !== user.id) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (schedule.status === "paid") {
+      return new Response(JSON.stringify({ success: true, message: "Already paid" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // The order must have been created by our server for this instalment and its full amount
+    const order = await fetchOrder(razorpay_order_id);
+    if (!orderMatches(
+      order,
+      { type: "schedule_payment", scheduleId: schedule_id, studentId: user.id },
+      toPaise(schedule.amount),
+    )) {
+      console.error("Order does not match schedule:", razorpay_order_id, schedule_id);
+      return new Response(JSON.stringify({ error: "This payment does not belong to this instalment" }), {
+        status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

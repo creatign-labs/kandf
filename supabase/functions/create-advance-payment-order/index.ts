@@ -7,12 +7,12 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Fixed registration advance, in rupees. Never taken from the request.
+const ADVANCE_AMOUNT = 2000;
+
 const orderSchema = z.object({
-  amount: z.number().positive().max(10000),
-  currency: z.string().length(3).default('INR'),
-  receipt: z.string().min(1).max(40),
   courseId: z.string().uuid(),
-});
+}).passthrough();
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -64,7 +64,18 @@ serve(async (req) => {
       );
     }
 
-    const { amount, currency, receipt, courseId } = validationResult.data;
+    const { courseId } = validationResult.data;
+    const amount = ADVANCE_AMOUNT;
+    const currency = 'INR';
+    const receipt = `adv_${user.id.substring(0, 8)}_${Date.now()}`;
+
+    const { data: course } = await supabase.from('courses').select('id').eq('id', courseId).maybeSingle();
+    if (!course) {
+      return new Response(
+        JSON.stringify({ error: 'Course not found' }),
+        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
     
     console.log('Creating advance payment order for user:', user.id, 'course:', courseId);
 

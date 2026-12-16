@@ -1,4 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
+
+const emailSchema = z.object({
+  to: z.string().email().max(254),
+  subject: z.string().min(1).max(200),
+  html: z.string().min(1).max(100_000),
+});
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -77,10 +84,28 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { to, subject, html, from } = await req.json();
-    if (!to || !subject || !html) {
-      return new Response(JSON.stringify({ error: "to, subject, and html are required" }), {
+    // Validate the message. The sender address is fixed and cannot be chosen by the caller.
+    const parsed = emailSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return new Response(JSON.stringify({ error: "Invalid email request", details: parsed.error.flatten().fieldErrors }), {
         status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const { subject, html } = parsed.data;
+    const to = parsed.data.to.trim().toLowerCase();
+
+    // Emails may only go to people already on record here: students, staff, vendors or leads.
+    const pattern = to.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const [p, v, l] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id").ilike("email", pattern).limit(1),
+      supabaseAdmin.from("vendor_profiles").select("id").ilike("contact_email", pattern).limit(1),
+      supabaseAdmin.from("leads").select("id").ilike("email", pattern).limit(1),
+    ]);
+    if (!p.data?.length && !v.data?.length && !l.data?.length) {
+      console.warn("send-email blocked: recipient is not on record", { by: user.id });
+      return new Response(JSON.stringify({ error: "This email address is not on record. Add the person first, then send the email." }), {
+        status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -94,7 +119,7 @@ Deno.serve(async (req) => {
         "Authorization": `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        from: from || DEFAULT_FROM,
+        from: DEFAULT_FROM,
         to: [to],
         subject,
         html,
@@ -114,6 +139,11 @@ Deno.serve(async (req) => {
     }
 
     console.log("Email sent successfully:", resendData);
+
+    await supabaseAdmin.from("email_logs").insert({
+      template: "admin_custom", recipient: to, subject, status: "sent",
+      provider_message_id: String((resendData as any).id ?? ""), triggered_by: user.id,
+    }).then(({ error }) => { if (error) console.error("email_logs insert failed", error.message); });
 
     return new Response(JSON.stringify({ success: true, id: (resendData as any).id }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

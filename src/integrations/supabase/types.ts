@@ -1205,32 +1205,44 @@ export type Database = {
       inventory_usage: {
         Row: {
           batch_id: string | null
+          booking_id: string | null
+          course_id: string | null
           created_at: string
           id: string
           inventory_id: string
           notes: string | null
           quantity_used: number
+          recipe_id: string | null
+          student_id: string | null
           usage_date: string
           used_by: string
         }
         ComputedFields: never
         Insert: {
           batch_id?: string | null
+          booking_id?: string | null
+          course_id?: string | null
           created_at?: string
           id?: string
           inventory_id: string
           notes?: string | null
           quantity_used: number
+          recipe_id?: string | null
+          student_id?: string | null
           usage_date?: string
           used_by: string
         }
         Update: {
           batch_id?: string | null
+          booking_id?: string | null
+          course_id?: string | null
           created_at?: string
           id?: string
           inventory_id?: string
           notes?: string | null
           quantity_used?: number
+          recipe_id?: string | null
+          student_id?: string | null
           usage_date?: string
           used_by?: string
         }
@@ -1243,10 +1255,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "inventory_usage_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "inventory_usage_inventory_id_fkey"
             columns: ["inventory_id"]
             isOneToOne: false
             referencedRelation: "inventory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_usage_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_usage_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2995,6 +3028,51 @@ export type Database = {
           },
         ]
       }
+      stock_consumption_report: {
+        Row: {
+          course_id: string | null
+          course_title: string | null
+          created_at: string | null
+          id: string | null
+          inventory_id: string | null
+          item_name: string | null
+          notes: string | null
+          quantity_used: number | null
+          recipe_code: string | null
+          recipe_id: string | null
+          recipe_title: string | null
+          recorded_by: string | null
+          student_code: string | null
+          student_id: string | null
+          student_name: string | null
+          unit: string | null
+          usage_date: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "inventory_usage_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_usage_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_usage_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       admin_delete_recipes: {
@@ -3243,6 +3321,20 @@ export type Database = {
           p_used_by: string
         }
         Returns: undefined
+      }
+      stock_course_daily_summary: {
+        Args: { p_course_id?: string; p_from: string; p_to: string }
+        Returns: {
+          closing_stock: number
+          course_id: string
+          course_title: string
+          inventory_id: string
+          item_name: string
+          students: number
+          total_quantity: number
+          unit: string
+          usage_date: string
+        }[]
       }
       submit_assessment_quiz: {
         Args: { p_answers?: Json; p_student_assessment_id: string }

@@ -49,6 +49,9 @@ import { OnlineClassManager } from "@/components/admin/OnlineClassManager";
 import { StudentViewDialog } from "@/components/admin/StudentViewDialog";
 import { useSearchParams } from "react-router-dom";
 import { ExportButton } from "@/components/ExportButton";
+import { ImportButton } from "@/components/ImportButton";
+import { studentsImport } from "@/lib/importConfigs";
+import { useUserRoles } from "@/hooks/useUserRoles";
 import { BakeryLoader } from "@/components/BakeryLoader";
 
 const Students = () => {
@@ -105,6 +108,8 @@ const Students = () => {
       return enrollmentsWithProfiles;
     }
   });
+
+  const { data: roles } = useUserRoles();
 
   // Check if current user is super_admin
   const { data: isSuperAdmin } = useQuery({
@@ -391,6 +396,21 @@ const Students = () => {
             <h1 className="text-4xl font-bold text-foreground mb-2">Student Management</h1>
             <p className="text-muted-foreground">View and manage all students</p>
           </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {roles?.isAdmin && (
+              <ImportButton
+                table="students"
+                label="Upload Current Students"
+                templateColumns={studentsImport.templateColumns}
+                requiredColumns={studentsImport.requiredColumns}
+                buildPayload={studentsImport.buildPayload}
+                validateRow={studentsImport.validateRow}
+                insertRows={studentsImport.insertRows}
+                templateSample={studentsImport.templateSample}
+                templateHint={studentsImport.templateHint}
+                invalidateKeys={[["admin-students"], ["pending-student-approvals"]]}
+              />
+            )}
           {isSuperAdmin && (
             <ExportButton
               filename="students"
@@ -411,6 +431,7 @@ const Students = () => {
               }))}
             />
           )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">

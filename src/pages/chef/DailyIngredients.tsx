@@ -111,10 +111,18 @@ const DailyIngredients = () => {
     },
   });
 
-  // Fetch all recipe ingredients
+  // Recipes scheduled for this date (from bookings and recipe batches)
+  const scheduledRecipeIds = Array.from(new Set<string>([
+    ...(bookings || []).flatMap((b: any) => [b.recipe_id, ...((b.recipe_ids as string[]) || [])].filter(Boolean)),
+    ...(recipeBatches || []).map((b: any) => b.recipe_id).filter(Boolean),
+  ])).sort();
+
+  // Fetch the ingredients of only those recipes (the full list is too long to load in one go)
   const { data: recipeIngredients, isLoading: ingredientsLoading } = useQuery({
-    queryKey: ["recipe-ingredients-all"],
+    queryKey: ["recipe-ingredients-for", scheduledRecipeIds.join(",")],
+    enabled: !!bookings && !!recipeBatches,
     queryFn: async () => {
+      if (scheduledRecipeIds.length === 0) return [];
       const { data, error } = await supabase
         .from("recipe_ingredients")
         .select(`
@@ -122,7 +130,9 @@ const DailyIngredients = () => {
           inventory_id,
           quantity_per_student,
           inventory(id, name, unit, category)
-        `);
+        `)
+        .in("recipe_id", scheduledRecipeIds)
+        .order("id");
 
       if (error) throw error;
       return data || [];

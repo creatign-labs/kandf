@@ -40,7 +40,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Search, AlertTriangle, Plus, Package, Loader2, Utensils, Trash2 } from "lucide-react";
+import { Search, AlertTriangle, Plus, Package, Loader2, Utensils, Trash2, ClipboardList } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
@@ -320,6 +320,12 @@ const Inventory = () => {
               >
                 <Trash2 className="h-4 w-4 mr-2" />
                 Delete All
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/admin/stock-reports">
+                  <ClipboardList className="h-4 w-4 mr-2" />
+                  Stock Reports
+                </Link>
               </Button>
               <Button variant="outline" asChild>
                 <Link to="/admin/required-daily-ingredients">

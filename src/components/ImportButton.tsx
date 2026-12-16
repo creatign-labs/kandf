@@ -16,7 +16,8 @@ type TableName =
   | "batches"
   | "recipes"
   | "recipe_ingredients"
-  | "inventory";
+  | "inventory"
+  | "students";
 
 interface ImportButtonProps {
   table: TableName;
@@ -220,7 +221,7 @@ export const ImportButton = ({
         inserted = await insertRows(payload);
       } else for (let i = 0; i < payload.length; i += chunkSize) {
         const chunk = payload.slice(i, i + chunkSize);
-        const { error } = await (supabase.from(table) as any).insert(chunk);
+        const { error } = await (supabase as any).from(table).insert(chunk);
         if (error) throw error;
         inserted += chunk.length;
       }

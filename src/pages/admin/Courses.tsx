@@ -90,6 +90,25 @@ const Courses = () => {
 
 
 
+  // Ingredient count per recipe, shown in the recipe picker (paged: there are thousands of lines)
+  const { data: recipeIngredientCounts } = useQuery({
+    queryKey: ["recipe-ingredient-counts-for-course"],
+    queryFn: async () => {
+      const counts: Record<string, number> = {};
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("recipe_ingredients")
+          .select("id, recipe_id")
+          .order("id")
+          .range(from, from + 999);
+        if (error) throw error;
+        (data || []).forEach((r) => { counts[r.recipe_id] = (counts[r.recipe_id] || 0) + 1; });
+        if (!data || data.length < 1000) break;
+      }
+      return counts;
+    },
+  });
+
   // Fetch all recipes for selection
   const { data: allRecipes } = useQuery({
     queryKey: ["all-recipes-for-course"],
@@ -135,7 +154,7 @@ const Courses = () => {
               .eq("status", "active"),
             supabase
               .from("course_recipes")
-              .select("recipe:recipes(id, title, difficulty)")
+              .select("recipe:recipes(id, title, difficulty, recipe_code)")
               .eq("course_id", course.id),
           ]);
 
@@ -560,13 +579,13 @@ const Courses = () => {
         <div className="relative">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by recipe code (e.g., RCP-001)..."
+            placeholder="Search by recipe name or code..."
             value={recipeSearchQuery}
             onChange={(e) => setRecipeSearchQuery(e.target.value)}
             className="pl-8"
           />
         </div>
-        <ScrollArea className="h-48 rounded-md border p-2">
+        <ScrollArea className="h-64 rounded-md border p-2">
           <div className="space-y-1">
             {(allRecipes || [])
               .filter((r: any) => {
@@ -587,8 +606,14 @@ const Courses = () => {
                       checked={isSelected}
                       onCheckedChange={() => toggleRecipe(recipe.id)}
                     />
-                    <span className="text-sm flex-1 font-mono">
-                      {recipe.recipe_code || <span className="italic text-muted-foreground">No code — {recipe.title}</span>}
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-medium break-words">{recipe.title}</span>
+                      <span className="block text-xs text-muted-foreground font-mono">
+                        {recipe.recipe_code || "No code"}
+                        {recipeIngredientCounts?.[recipe.id] !== undefined && (
+                          <span className="font-sans"> · {recipeIngredientCounts[recipe.id]} ingredient{recipeIngredientCounts[recipe.id] === 1 ? "" : "s"}</span>
+                        )}
+                      </span>
                     </span>
                     {recipe.difficulty && (
                       <Badge variant="outline" className="text-xs">
@@ -603,14 +628,15 @@ const Courses = () => {
             )}
           </div>
         </ScrollArea>
+        <p className="text-xs text-muted-foreground">{selectedRecipeIds.length} recipe{selectedRecipeIds.length === 1 ? "" : "s"} selected</p>
         {selectedRecipeIds.length > 0 && (
-          <div className="flex flex-wrap gap-1 pt-1">
+          <div className="flex flex-wrap gap-1 pt-1 max-h-32 overflow-y-auto">
             {selectedRecipeIds.map((id) => {
               const r = allRecipes?.find((x) => x.id === id);
               if (!r) return null;
               return (
                 <Badge key={id} variant="secondary" className="gap-1">
-                  {r.title}
+                  {r.recipe_code ? `${r.recipe_code} · ` : ""}{r.title}
                   <button
                     type="button"
                     onClick={() => toggleRecipe(id)}
@@ -816,14 +842,14 @@ const Courses = () => {
                     <ChefHat className="h-4 w-4 text-primary" />
                     Linked Recipes ({course.recipes.length})
                   </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {course.recipes.map((recipe: any) => (
-                      <Badge key={recipe.id} variant="secondary" className="gap-1">
-                        {recipe.title}
-                        {recipe.difficulty && (
-                          <span className="text-xs opacity-70">• {recipe.difficulty}</span>
-                        )}
-                      </Badge>
+                  <div className="max-h-56 overflow-y-auto rounded-md border divide-y">
+                    {course.recipes.map((recipe: any, i: number) => (
+                      <div key={recipe.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                        <span className="w-7 shrink-0 text-xs text-muted-foreground">{i + 1}.</span>
+                        <span className="w-24 shrink-0 font-mono text-xs text-muted-foreground truncate">{recipe.recipe_code || "No code"}</span>
+                        <span className="flex-1 min-w-0 break-words">{recipe.title}</span>
+                        {recipe.difficulty && <Badge variant="outline" className="text-xs shrink-0">{recipe.difficulty}</Badge>}
+                      </div>
                     ))}
                   </div>
                 </div>

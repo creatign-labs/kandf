@@ -11,6 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { format, addDays, parseISO } from "date-fns";
 import { useState } from "react";
 import { BakeryLoader } from "@/components/BakeryLoader";
+import { RecipeIngredientsList } from "@/components/chef/RecipeIngredientsList";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -159,7 +160,7 @@ const ChefDashboard = () => {
       const recipeTitleMap = new Map((recipeRows || []).map((r: any) => [r.id, r.title]));
 
       // Group by date → time_slot + recipe (one row per recipe per booking)
-      const grouped: Record<string, { timeSlot: string; recipe: string; course: string; studentCount: number }[]> = {};
+      const grouped: Record<string, { timeSlot: string; recipe: string; recipeId: string | null; course: string; studentCount: number }[]> = {};
       all.forEach((b: any) => {
         const d = b.booking_date;
         if (!grouped[d]) grouped[d] = [];
@@ -176,6 +177,7 @@ const ChefDashboard = () => {
             grouped[d].push({
               timeSlot: b.time_slot,
               recipe: recipeTitle,
+              recipeId: rid,
               course: b.courses?.title || '',
               studentCount: 1
             });
@@ -402,6 +404,15 @@ const ChefDashboard = () => {
                   </div>
                 </div>
 
+                {/* Ingredients and quantities for this recipe */}
+                <div className="mb-4">
+                  <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                    <Package className="h-4 w-4 text-primary" />
+                    Ingredients &amp; quantities
+                  </h4>
+                  <RecipeIngredientsList recipeId={batch.recipeId} studentCount={batch.students.length} />
+                </div>
+
                 {/* Student List */}
                 <div className="space-y-2 mb-4">
                   {batch.students.map(student => {
@@ -495,7 +506,7 @@ const ChefDashboard = () => {
                 <h3 className="font-medium text-sm text-muted-foreground mb-2">
                   {format(parseISO(day.date), 'EEEE, MMMM d')}
                 </h3>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid md:grid-cols-2 gap-3 items-start">
                   {day.entries.map((entry, i) => (
                     <Card key={i} className="p-4">
                       <div className="flex items-center gap-2 mb-2">
@@ -508,6 +519,12 @@ const ChefDashboard = () => {
                         <Users className="h-4 w-4 text-muted-foreground" />
                         <span>{entry.studentCount} student{entry.studentCount !== 1 ? 's' : ''}</span>
                       </div>
+                      <details className="mt-3">
+                        <summary className="cursor-pointer text-sm font-medium text-primary">Ingredients &amp; quantities</summary>
+                        <div className="mt-2">
+                          <RecipeIngredientsList recipeId={entry.recipeId} studentCount={entry.studentCount} />
+                        </div>
+                      </details>
                     </Card>
                   ))}
                 </div>

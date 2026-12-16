@@ -116,6 +116,11 @@ const MyCourse = () => {
     return 'available';
   };
 
+  // Students see only what is still pending; completed recipes are counted in the progress above.
+  const pendingRecipes = (recipesData?.recipes || [])
+    .map((recipe: any, index: number) => ({ recipe, index }))
+    .filter(({ recipe }) => getRecipeStatus(recipe.id) !== 'completed');
+
   const getCompletionDate = (recipeId: string) => {
     const progressItem = recipesData?.progress?.find(p => p.recipe_id === recipeId && p.status === 'completed');
     return progressItem?.completed_at ? format(parseISO(progressItem.completed_at), 'MMM d, yyyy') : null;
@@ -236,13 +241,13 @@ const MyCourse = () => {
           <Card className="p-6 border-border/60">
             <div className="flex items-start justify-between mb-6">
               <div>
-                <h3 className="text-xl font-semibold">Course Recipes</h3>
+                <h3 className="text-xl font-semibold">Pending Recipes</h3>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Ordered recipe list with booking options
+                  Recipes you still have to complete, in course order
                 </p>
               </div>
               <Badge variant={overallProgress === 100 ? "default" : "secondary"}>
-                {overallProgress === 100 ? "Completed" : `${completedCount}/${totalCount}`}
+                {pendingRecipes.length === 0 && totalCount > 0 ? "All done" : `${pendingRecipes.length} pending`}
               </Badge>
             </div>
 
@@ -252,7 +257,7 @@ const MyCourse = () => {
               </div>
             ) : (
               <div className="space-y-3">
-                {recipesData?.recipes?.map((recipe, index) => {
+                {pendingRecipes.map(({ recipe, index }) => {
                   const status = getRecipeStatus(recipe.id);
                   const completionDate = getCompletionDate(recipe.id);
                   const existingBooking = getRecipeBooking(recipe.id);
@@ -297,6 +302,11 @@ const MyCourse = () => {
                     </div>
                   );
                 })}
+                {pendingRecipes.length === 0 && totalCount > 0 && (
+                  <p className="text-center text-muted-foreground py-4">
+                    You have completed every recipe in this course. Nothing is pending.
+                  </p>
+                )}
                 {(!recipesData?.recipes || recipesData.recipes.length === 0) && (
                   <p className="text-center text-muted-foreground py-4">
                     No recipes available for this course yet.

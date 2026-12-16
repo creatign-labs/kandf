@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import * as XLSX from "xlsx";
+import { invokeEdgeFunction } from "@/lib/errors";
 
 // Utility: split comma/pipe separated string into trimmed array
 const toList = (v: string): string[] =>
@@ -424,4 +426,115 @@ export const inventoryImport = {
       required_stock: toNum(r[I.required]),
       reorder_level: 10,
     })),
+};
+
+// -------- STUDENTS (current students, bulk upload) --------
+// Columns mirror the "Add Student" form, plus city and fees.
+const S = {
+  first: "First Name", last: "Last Name", email: "Email", phone: "Phone", city: "City",
+  course: "Course", doj: "Date of Joining", fee: "Total Fee", paid: "Amount Paid",
+} as const;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+type StudentLookups = { courses: Map<string, string>; emails: Set<string> };
+let studentLookups: Promise<StudentLookups> | null = null;
+const loadStudentLookups = () => {
+  if (!studentLookups) {
+    studentLookups = (async () => {
+      const { data: courses, error } = await supabase.from("courses").select("id, title, course_code").eq("is_archived", false);
+      if (error) { studentLookups = null; throw error; }
+      const map = new Map<string, string>();
+      (courses || []).forEach(c => {
+        map.set(c.title.trim().toLowerCase(), c.id);
+        if (c.course_code) map.set(String(c.course_code).trim().toLowerCase(), c.id);
+      });
+      const emails = new Set<string>();
+      for (let from = 0; ; from += 1000) {
+        const { data, error: e } = await supabase.from("profiles").select("id, email").order("id").range(from, from + 999);
+        if (e) { studentLookups = null; throw e; }
+        (data || []).forEach(p => p.email && emails.add(p.email.trim().toLowerCase()));
+        if (!data || data.length < 1000) break;
+      }
+      return { courses: map, emails };
+    })();
+  }
+  return studentLookups;
+};
+
+export type StudentImportResult = { email: string; success: boolean; studentCode?: string | null; password?: string; error?: string };
+
+export const studentsImport = {
+  templateColumns: [S.first, S.last, S.email, S.phone, S.city, S.course, S.doj, S.fee, S.paid],
+  requiredColumns: [S.first, S.last, S.email, S.course],
+  templateSample: [
+    ["Anita", "Rao", "anita.rao@example.com", "9876543210", "Chennai", "Course title or course code", "2026-06-15", "50000", "20000"],
+    ["Rahul", "Menon", "rahul.menon@example.com", "9876501234", "Mumbai", "Course title or course code", "15/07/2026", "", ""],
+  ],
+  templateHint:
+    "One row per current student. Course: the exact course title or course code. Date of Joining: YYYY-MM-DD or DD/MM/YYYY (optional). Total Fee and Amount Paid are optional — any balance shows as pending for that student. Each student gets a Student ID and a login; a sheet with the IDs and passwords downloads when the upload finishes. No emails are sent.",
+  validateRow: async (r: Record<string, string>, i: number, all: Record<string, string>[]) => {
+    if (i === 0) studentLookups = null; // always check against fresh data
+    if (r[S.first].length > 100 || r[S.last].length > 100) return "Names must be 100 characters or less";
+    const email = r[S.email].trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) return "Email is not valid";
+    if (all.filter(o => (o[S.email] || "").trim().toLowerCase() === email).length > 1) return `"${r[S.email]}" appears twice in the file`;
+    if ((r[S.phone] || "").length > 20) return "Phone must be 20 characters or less";
+    if (parseDate(r[S.doj] || "") === "invalid") return "Date of Joining must be YYYY-MM-DD or DD/MM/YYYY";
+    if (!isNonNegNum(r[S.fee] || "") || !isNonNegNum(r[S.paid] || "")) return "Total Fee and Amount Paid must be numbers 0 or above";
+    if ((r[S.paid] || "").trim() !== "" && (r[S.fee] || "").trim() === "") return "Enter Total Fee when Amount Paid is filled";
+    if (toNum(r[S.paid] || "") > toNum(r[S.fee] || "")) return "Amount Paid can't be more than Total Fee";
+    const look = await loadStudentLookups();
+    if (!look.courses.has(r[S.course].trim().toLowerCase())) return `Course "${r[S.course]}" not found (use the course title or code)`;
+    if (look.emails.has(email)) return "A user with this email already exists";
+    return null;
+  },
+  buildPayload: async (rows: Record<string, string>[]) => {
+    const look = await loadStudentLookups();
+    return rows.map(r => ({
+      firstName: r[S.first].trim(),
+      lastName: r[S.last].trim(),
+      email: r[S.email].trim().toLowerCase(),
+      phone: (r[S.phone] || "").trim() || null,
+      city: (r[S.city] || "").trim() || null,
+      courseId: look.courses.get(r[S.course].trim().toLowerCase()),
+      courseName: r[S.course].trim(),
+      dateOfJoining: parseDate(r[S.doj] || "") || null,
+      totalFee: (r[S.fee] || "").trim() === "" ? null : toNum(r[S.fee]),
+      amountPaid: (r[S.paid] || "").trim() === "" ? null : toNum(r[S.paid]),
+    }));
+  },
+  /** Creates the students in small groups, then downloads the Student IDs + logins sheet. */
+  insertRows: async (payload: Record<string, unknown>[]) => {
+    const results: StudentImportResult[] = [];
+    let failure: string | null = null;
+    for (let i = 0; i < payload.length; i += 10) {
+      const chunk = payload.slice(i, i + 10).map(({ courseName: _c, ...rest }) => rest);
+      try {
+        const res = await invokeEdgeFunction<{ results?: StudentImportResult[] }>("bulk-import-students", { students: chunk });
+        results.push(...(res.results || []));
+      } catch (e) {
+        failure = e instanceof Error ? e.message : "Upload stopped";
+        break;
+      }
+    }
+    studentLookups = null;
+    const byEmail = new Map(results.map(r => [r.email, r]));
+    const sheetRows = payload.map(p => {
+      const r = byEmail.get(String(p.email));
+      return [
+        r?.studentCode || "", `${p.firstName} ${p.lastName}`, p.email, p.courseName,
+        r?.success ? r.password : "", r ? (r.success ? "Added" : `Not added: ${r.error}`) : "Not added: upload stopped",
+      ];
+    });
+    const added = results.filter(r => r.success).length;
+    if (results.length) {
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet([["Student ID", "Name", "Email", "Course", "Password", "Result"], ...sheetRows]);
+      ws["!cols"] = [16, 26, 32, 30, 16, 40].map(wch => ({ wch }));
+      XLSX.utils.book_append_sheet(wb, ws, "Student Logins");
+      XLSX.writeFile(wb, "student_ids_and_logins.xlsx");
+    }
+    if (added === 0) throw new Error(failure || results[0]?.error || "No students were added");
+    if (failure) throw new Error(`${added} students were added, then the upload stopped: ${failure}. The downloaded sheet shows which ones.`);
+    return added;
+  },
 };

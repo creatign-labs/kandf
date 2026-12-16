@@ -50,6 +50,13 @@
       "when": 1796161783737,
       "tag": "0006_revoke_anon_execute_assessment_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797435938606,
+      "tag": "0007_stock_consumption_tracking",
+      "breakpoints": true
     }
   ]
 }

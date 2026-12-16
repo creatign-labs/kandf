@@ -25,6 +25,8 @@ const parseDays = (v: string) => [...new Set(toList(v).map(canonicalDay))];
 const badDays = (days: string[]) => days.filter(d => !SHORT_DAYS.includes(d));
 
 /** Accepts YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY (and M/D/YYYY when unambiguous). Returns YYYY-MM-DD or "invalid". */
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const monthNum = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
 const parseDate = (v: string): string | null | "invalid" => {
   const s = (v || "").trim();
   if (!s) return null;
@@ -34,7 +36,16 @@ const parseDate = (v: string): string | null | "invalid" => {
   else if ((mt = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(s))) {
     let a = +mt[1], b = +mt[2]; y = +mt[3]; if (y < 100) y += 2000;
     if (b > 12 && a <= 12) { m = a; d = b; } else { d = a; m = b; }
+  } else if ((mt = /^(\d{1,2})[\s/.-]+([a-z]{3,9})\.?[\s/.,-]+(\d{2,4})$/i.exec(s))) {
+    d = +mt[1]; m = monthNum(mt[2]); y = +mt[3]; if (y < 100) y += 2000;
+  } else if ((mt = /^([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/i.exec(s))) {
+    m = monthNum(mt[1]); d = +mt[2]; y = +mt[3];
+  } else if (/^\d{5}(\.\d+)?$/.test(s) && +s > 20000 && +s < 80000) {
+    // Excel date serial number
+    const ex = new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 86400000);
+    y = ex.getUTCFullYear(); m = ex.getUTCMonth() + 1; d = ex.getUTCDate();
   } else return "invalid";
+  if (!m) return "invalid";
   const dt = new Date(Date.UTC(y, m - 1, d));
   if (dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return "invalid";
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -435,6 +446,23 @@ const S = {
   course: "Course", doj: "Date of Joining", fee: "Total Fee", paid: "Amount Paid",
 } as const;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Lower-case letters and digits only, so "Pre Diploma", "pre-diploma" and "PRE DIPLOMA" match. */
+const looseKey = (v: string) => (v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Other column names people commonly use for each template column (compared with looseKey). */
+const STUDENT_ALIASES: Record<string, string[]> = {
+  [S.first]: ["firstname", "fname", "givenname"],
+  [S.last]: ["lastname", "lname", "surname", "familyname", "initial", "initials"],
+  [S.email]: ["email", "emailid", "emailaddress", "mail", "mailid", "gmail"],
+  [S.phone]: ["phone", "phoneno", "phonenumber", "mobile", "mobileno", "mobilenumber", "contact", "contactno", "contactnumber", "whatsapp", "whatsappno", "whatsappnumber"],
+  [S.city]: ["city", "location", "place", "town"],
+  [S.course]: ["course", "coursename", "coursetitle", "coursecode", "program", "programme"],
+  [S.doj]: ["dateofjoining", "joiningdate", "doj", "joindate", "dateofjoin", "admissiondate", "enrollmentdate", "enrolmentdate", "startdate"],
+  [S.fee]: ["totalfee", "totalfees", "fee", "fees", "coursefee", "coursefees", "totalamount"],
+  [S.paid]: ["amountpaid", "paid", "paidamount", "feepaid", "feespaid", "advance", "advancepaid", "amountreceived", "received"],
+};
+const FULL_NAME_KEYS = ["name", "fullname", "studentname", "nameofthestudent", "nameofstudent", "candidatename"];
+/** "₹50,000", "Rs. 50000/-" and "50 000" all become "50000". */
+const cleanMoney = (v: string) => (v || "").replace(/₹|rs\.?|inr|\/-|,|\s/gi, "");
 type StudentLookups = { courses: Map<string, string>; emails: Set<string> };
 let studentLookups: Promise<StudentLookups> | null = null;
 const loadStudentLookups = () => {
@@ -444,8 +472,8 @@ const loadStudentLookups = () => {
       if (error) { studentLookups = null; throw error; }
       const map = new Map<string, string>();
       (courses || []).forEach(c => {
-        map.set(c.title.trim().toLowerCase(), c.id);
-        if (c.course_code) map.set(String(c.course_code).trim().toLowerCase(), c.id);
+        map.set(looseKey(c.title), c.id);
+        if (c.course_code) map.set(looseKey(String(c.course_code)), c.id);
       });
       const emails = new Set<string>();
       for (let from = 0; ; from += 1000) {
@@ -464,26 +492,48 @@ export type StudentImportResult = { email: string; success: boolean; studentCode
 
 export const studentsImport = {
   templateColumns: [S.first, S.last, S.email, S.phone, S.city, S.course, S.doj, S.fee, S.paid],
-  requiredColumns: [S.first, S.last, S.email, S.course],
+  requiredColumns: [S.first, S.email, S.course],
+  /** Accepts other common column names, a single "Name" column, and fees written as ₹50,000. */
+  prepareRow: (raw: Record<string, string>): Record<string, string> => {
+    const out: Record<string, string> = {};
+    let fullName = "";
+    for (const [k, v] of Object.entries(raw)) {
+      const key = looseKey(k);
+      const col = Object.keys(STUDENT_ALIASES).find(c => STUDENT_ALIASES[c].includes(key));
+      if (col) { if (!out[col]) out[col] = v; }
+      else if (FULL_NAME_KEYS.includes(key)) { if (!fullName) fullName = v; }
+      else out[k] = v;
+    }
+    const first = (out[S.first] || fullName || "").trim().replace(/\s+/g, " ");
+    if (!(out[S.last] || "").trim() && first.includes(" ")) {
+      const i = first.indexOf(" ");
+      out[S.first] = first.slice(0, i); out[S.last] = first.slice(i + 1);
+    } else out[S.first] = first;
+    out[S.last] = (out[S.last] || "").trim();
+    if (out[S.fee] !== undefined) out[S.fee] = cleanMoney(out[S.fee]);
+    if (out[S.paid] !== undefined) out[S.paid] = cleanMoney(out[S.paid]);
+    if (out[S.email] !== undefined) out[S.email] = out[S.email].trim();
+    return out;
+  },
   templateSample: [
     ["Anita", "Rao", "anita.rao@example.com", "9876543210", "Chennai", "Course title or course code", "2026-06-15", "50000", "20000"],
     ["Rahul", "Menon", "rahul.menon@example.com", "9876501234", "Mumbai", "Course title or course code", "15/07/2026", "", ""],
   ],
   templateHint:
-    "One row per current student. Course: the exact course title or course code. Date of Joining: YYYY-MM-DD or DD/MM/YYYY (optional). Total Fee and Amount Paid are optional — any balance shows as pending for that student. Each student gets a Student ID and a login; a sheet with the IDs and passwords downloads when the upload finishes. No emails are sent.",
+    "One row per current student. Course: the course title or course code. Name: First Name and Last Name, or one Name column. Fees can be written as 50000 or ₹50,000. Date of Joining: a date cell, YYYY-MM-DD, DD/MM/YYYY or 15-Jun-2026 (optional). Total Fee and Amount Paid are optional — any balance shows as pending for that student. Each student gets a Student ID and a login; a sheet with the IDs and passwords downloads when the upload finishes. No emails are sent.",
   validateRow: async (r: Record<string, string>, i: number, all: Record<string, string>[]) => {
     if (i === 0) studentLookups = null; // always check against fresh data
-    if (r[S.first].length > 100 || r[S.last].length > 100) return "Names must be 100 characters or less";
+    if (r[S.first].length > 100 || (r[S.last] || "").length > 100) return "Names must be 100 characters or less";
     const email = r[S.email].trim().toLowerCase();
     if (!EMAIL_RE.test(email)) return "Email is not valid";
     if (all.filter(o => (o[S.email] || "").trim().toLowerCase() === email).length > 1) return `"${r[S.email]}" appears twice in the file`;
     if ((r[S.phone] || "").length > 20) return "Phone must be 20 characters or less";
-    if (parseDate(r[S.doj] || "") === "invalid") return "Date of Joining must be YYYY-MM-DD or DD/MM/YYYY";
+    if (parseDate(r[S.doj] || "") === "invalid") return "Date of Joining must be a date, e.g. 2026-06-15, 15/06/2026 or 15-Jun-2026";
     if (!isNonNegNum(r[S.fee] || "") || !isNonNegNum(r[S.paid] || "")) return "Total Fee and Amount Paid must be numbers 0 or above";
     if ((r[S.paid] || "").trim() !== "" && (r[S.fee] || "").trim() === "") return "Enter Total Fee when Amount Paid is filled";
     if (toNum(r[S.paid] || "") > toNum(r[S.fee] || "")) return "Amount Paid can't be more than Total Fee";
     const look = await loadStudentLookups();
-    if (!look.courses.has(r[S.course].trim().toLowerCase())) return `Course "${r[S.course]}" not found (use the course title or code)`;
+    if (!look.courses.has(looseKey(r[S.course]))) return `Course "${r[S.course]}" not found (use the course title or code)`;
     if (look.emails.has(email)) return "A user with this email already exists";
     return null;
   },
@@ -491,11 +541,11 @@ export const studentsImport = {
     const look = await loadStudentLookups();
     return rows.map(r => ({
       firstName: r[S.first].trim(),
-      lastName: r[S.last].trim(),
+      lastName: (r[S.last] || "").trim(),
       email: r[S.email].trim().toLowerCase(),
       phone: (r[S.phone] || "").trim() || null,
       city: (r[S.city] || "").trim() || null,
-      courseId: look.courses.get(r[S.course].trim().toLowerCase()),
+      courseId: look.courses.get(looseKey(r[S.course])),
       courseName: r[S.course].trim(),
       dateOfJoining: parseDate(r[S.doj] || "") || null,
       totalFee: (r[S.fee] || "").trim() === "" ? null : toNum(r[S.fee]),

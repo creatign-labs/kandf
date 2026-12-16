@@ -48,6 +48,22 @@ describe("Current students can be uploaded in bulk and get Student IDs", () => {
     expect(await studentsImport.validateRow(r, 0, [r])).toMatch(/can't be more than Total Fee/);
   });
 
+  it("A sheet with a single Name column, Mobile and Fees written as ₹50,000 is accepted", async () => {
+    const r = studentsImport.prepareRow({
+      Name: "Asha Verma", "Email ID": "asha@example.com", Mobile: "9876543210", "Course Name": "bakery-diploma",
+      "Joining Date": "15-Jun-2026", Fees: "₹50,000", Paid: "Rs. 20,000/-",
+    });
+    expect(r).toMatchObject({ "First Name": "Asha", "Last Name": "Verma", Email: "asha@example.com", Phone: "9876543210", "Total Fee": "50000", "Amount Paid": "20000" });
+    expect(await studentsImport.validateRow(r, 0, [r])).toBeNull();
+    const [p] = await studentsImport.buildPayload([r]);
+    expect(p).toMatchObject({ courseId: "c1", dateOfJoining: "2026-06-15", totalFee: 50000, amountPaid: 20000 });
+  });
+
+  it("A student with only one name and no last name is accepted", async () => {
+    const r = studentsImport.prepareRow({ "First Name": "Priya", Email: "priya@example.com", Course: "BD" });
+    expect(await studentsImport.validateRow(r, 0, [r])).toBeNull();
+  });
+
   it("Uploading two students creates both and downloads the sheet of Student IDs and logins", async () => {
     const payload = await studentsImport.buildPayload([row(), row({ Email: "ravi@example.com", "First Name": "Ravi", Course: "bd" })]);
     const added = await studentsImport.insertRows(payload);

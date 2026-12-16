@@ -8,7 +8,7 @@ import { z } from "npm:zod@3";
 
 const StudentSchema = z.object({
   firstName: z.string().trim().min(1).max(100),
-  lastName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().max(100).default(""),
   email: z.string().trim().toLowerCase().email().max(255),
   phone: z.string().trim().max(20).optional().nullable(),
   city: z.string().trim().max(100).optional().nullable(),

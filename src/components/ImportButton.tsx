@@ -36,6 +36,8 @@ interface ImportButtonProps {
   templateSample?: string[][];
   /** Short instructions shown in the dialog and in the template. */
   templateHint?: string;
+  /** Optional clean-up of each parsed row (e.g. renaming alternative column names) before checks run. */
+  prepareRow?: (row: Record<string, string>) => Record<string, string>;
 }
 
 function parseSheet(rows: unknown[][]): Record<string, string>[] {
@@ -99,6 +101,7 @@ export const ImportButton = ({
   className,
   templateSample,
   templateHint,
+  prepareRow,
 }: ImportButtonProps) => {
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<Stage>("upload");
@@ -140,8 +143,15 @@ export const ImportButton = ({
 
   const readFileRows = async (f: File): Promise<Record<string, string>[]> => {
     if (/\.csv$/i.test(f.name)) return parseCSV(await f.text());
-    const wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+    const wb = XLSX.read(await f.arrayBuffer(), { type: "array", cellNF: true });
     const ws = wb.Sheets[wb.SheetNames[0]];
+    // Excel date cells show in the computer's format (e.g. 7/1/26), which is ambiguous; read them as YYYY-MM-DD.
+    for (const addr of Object.keys(ws)) {
+      const cell = ws[addr] as XLSX.CellObject | undefined;
+      if (addr.startsWith("!") || !cell || cell.t !== "n" || !cell.z || !XLSX.SSF.is_date(cell.z)) continue;
+      const dc = XLSX.SSF.parse_date_code(cell.v as number);
+      if (dc) cell.w = `${dc.y}-${String(dc.m).padStart(2, "0")}-${String(dc.d).padStart(2, "0")}`;
+    }
     return parseSheet(XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" }) as unknown[][]);
   };
 
@@ -149,7 +159,7 @@ export const ImportButton = ({
     if (!file) return;
     setBusy(true);
     try {
-      const rows = await readFileRows(file);
+      const rows = (await readFileRows(file)).map(r => (prepareRow ? prepareRow(r) : r));
       if (!rows.length) {
         toast({ title: "Empty file", variant: "destructive" });
         setBusy(false);

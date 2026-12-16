@@ -408,6 +408,7 @@ const Students = () => {
                 insertRows={studentsImport.insertRows}
                 templateSample={studentsImport.templateSample}
                 templateHint={studentsImport.templateHint}
+                prepareRow={studentsImport.prepareRow}
                 invalidateKeys={[["admin-students"], ["pending-student-approvals"]]}
               />
             )}

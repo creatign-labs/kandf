@@ -93,6 +93,8 @@ const RequiredDailyIngredients = lazy(() => import("./pages/admin/RequiredDailyI
 const AttendanceManagement = lazy(() => import("./pages/admin/AttendanceManagement"));
 const EmailLogs = lazy(() => import("./pages/admin/EmailLogs"));
 const AfterClassReports = lazy(() => import("./pages/admin/AfterClassReports"));
+const PurchaseEntries = lazy(() => import("./pages/admin/PurchaseEntries"));
+const MonthlyRequirement = lazy(() => import("./pages/admin/MonthlyRequirement"));
 const StockReports = lazy(() => import("./pages/admin/StockReports"));
 
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
@@ -154,6 +156,8 @@ const App = () => (
           <Route path="/admin" element={<ProtectedRoute requiredRole="admin"><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/leads" element={<ProtectedRoute requiredRole="admin"><Leads /></ProtectedRoute>} />
           <Route path="/admin/stock-reports" element={<ProtectedRoute requiredRole="admin"><StockReports /></ProtectedRoute>} />
+          <Route path="/admin/purchase-entries" element={<ProtectedRoute requiredRole="admin"><PurchaseEntries /></ProtectedRoute>} />
+          <Route path="/admin/monthly-requirement" element={<ProtectedRoute requiredRole="admin"><MonthlyRequirement /></ProtectedRoute>} />
           <Route path="/admin/after-class-reports" element={<ProtectedRoute requiredRole="admin"><AfterClassReports /></ProtectedRoute>} />
           <Route path="/admin/students" element={<ProtectedRoute requiredRole="admin"><Students /></ProtectedRoute>} />
 

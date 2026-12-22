@@ -40,7 +40,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Search, AlertTriangle, Plus, Package, Loader2, Utensils, Trash2, ClipboardList } from "lucide-react";
+import { Search, AlertTriangle, Plus, Package, Loader2, Utensils, Trash2, ClipboardList, ShoppingCart } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
@@ -310,9 +310,9 @@ const Inventory = () => {
         )}
 
         <Card className="p-6 mb-6">
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
             <h2 className="text-xl font-bold">Current Inventory</h2>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button
                 variant="destructive"
                 onClick={() => setIsDeleteAllOpen(true)}
@@ -328,13 +328,27 @@ const Inventory = () => {
                 </Link>
               </Button>
               <Button variant="outline" asChild>
+                <Link to="/admin/purchase-entries">
+                  <ShoppingCart className="h-4 w-4 mr-2" />
+                  Purchase Entry
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/admin/monthly-requirement">
+                  <ClipboardList className="h-4 w-4 mr-2" />
+                  Monthly Requirement
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
                 <Link to="/admin/required-daily-ingredients">
                   <Utensils className="h-4 w-4 mr-2" />
                   Required Daily Ingredients
                 </Link>
               </Button>
-              {roles?.isSuperAdmin && (
+              {(roles?.can("manage_inventory") || roles?.can("view_inventory")) && (
                 <ExportButton
+                  label="Export Stock"
+                  size="default"
                   filename="inventory"
                   data={(inventory || []).map((it: any) => ({
                     name: it.name,

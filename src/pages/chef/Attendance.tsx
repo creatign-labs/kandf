@@ -30,6 +30,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 import { BakeryLoader } from "@/components/BakeryLoader";
+import { StudentDayRecipesDialog } from "@/components/chef/StudentDayRecipesDialog";
+import { fetchRecipeMarks, recipeStatus } from "@/lib/chefAttendance";
 
 interface BatchGroup {
   timeSlot: string;
@@ -55,6 +57,7 @@ const Attendance = () => {
   const [confirmBatchKey, setConfirmBatchKey] = useState<string | null>(null);
   const [sessionNotes, setSessionNotes] = useState<Record<string, string>>({});
   const [showReport, setShowReport] = useState<string | null>(null);
+  const [viewStudent, setViewStudent] = useState<{ id: string; name: string } | null>(null);
 
   // Fetch bookings for the selected date assigned to this chef
   const { data: batches, isLoading } = useQuery({
@@ -95,6 +98,9 @@ const Attendance = () => {
           ? await supabase.from("recipes").select("id, title").in("id", allRecipeIds)
           : { data: [] };
       const recipeMap = new Map((recipesData || []).map((r: any) => [r.id, r.title]));
+
+      // Attendance is recorded per recipe, so each recipe of a booking has its own status
+      const marks = await fetchRecipeMarks(allBookings.map((b: any) => b.id));
 
       // Get student profiles
       const studentIds = [...new Set(allBookings.map((b) => b.student_id))];
@@ -137,7 +143,7 @@ const Attendance = () => {
               id: b.student_id,
               name: p ? `${p.first_name} ${p.last_name}` : "Unknown",
               bookingId: b.id,
-              bookingStatus: b.status,
+              bookingStatus: recipeStatus(b.status, b.id, rid, marks),
             });
           }
         });
@@ -224,7 +230,7 @@ const Attendance = () => {
       });
       toast({
         title: "Batch Completed Successfully",
-        description: `${getBatchLabel(batch)} — attendance confirmed, recipe progress updated, and inventory deducted.`,
+        description: `${getBatchLabel(batch)} — attendance saved for this recipe only. Other recipes stay open until you mark them.`,
       });
       setConfirmBatchKey(null);
     },
@@ -447,7 +453,14 @@ const Attendance = () => {
                         return (
                           <TableRow key={student.id}>
                             <TableCell className="font-medium">
-                              {student.name}
+                              <button
+                                type="button"
+                                className="text-left underline decoration-dotted underline-offset-4 hover:text-primary"
+                                title="See all of this student's recipes and ingredients for this day"
+                                onClick={() => setViewStudent({ id: student.id, name: student.name })}
+                              >
+                                {student.name}
+                              </button>
                             </TableCell>
                             <TableCell>
                               {alreadyProcessed ? (
@@ -611,6 +624,21 @@ const Attendance = () => {
         </div>
       </main>
 
+      <StudentDayRecipesDialog
+        open={!!viewStudent}
+        onClose={() => setViewStudent(null)}
+        studentName={viewStudent?.name || ""}
+        dateLabel={format(selectedDate, "EEEE, MMMM d")}
+        recipes={(batches || [])
+          .filter((b) => b.students.some((s) => s.id === viewStudent?.id))
+          .map((b) => ({
+            recipeId: b.recipeId,
+            title: b.recipeTitle,
+            timeSlot: b.timeSlot,
+            status: b.students.find((s) => s.id === viewStudent?.id)?.bookingStatus || "confirmed",
+          }))}
+      />
+
       {/* Confirmation Dialog */}
       <AlertDialog
         open={!!confirmBatchKey}
@@ -646,9 +674,9 @@ const Attendance = () => {
                   );
                 })()}
                 <span className="block text-sm text-muted-foreground">
-                  Are you sure you want to mark this batch as completed? This will
-                  finalize attendance, update recipe progress, deduct inventory for
-                  present students, and apply no-show rules. This action cannot be undone.
+                  This saves attendance for this recipe only. Students marked present get
+                  this recipe completed and its ingredients are deducted from stock. Their
+                  other recipes are not affected. This action cannot be undone.
                 </span>
               </div>
             </AlertDialogDescription>

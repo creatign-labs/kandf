@@ -5,7 +5,7 @@ import { BookOpen, Package, Users, Calendar, ChefHat, Bell, ClipboardList, Utens
  * open which admin pages. Used by the route guard AND the navigation, so a granted
  * permission always shows up in the staff member's portal.
  */
-export const ROUTE_PERMISSIONS: { prefix: string; keys: string[] }[] = [
+export const ROUTE_PERMISSIONS: { prefix: string; keys: string[]; roles?: string[] }[] = [
   { prefix: "/admin/recipes", keys: ["view_recipes", "manage_recipes"] },
   { prefix: "/admin/recipe-ingredients", keys: ["view_recipes", "manage_recipes"] },
   { prefix: "/admin/recipe-inventory", keys: ["view_recipes", "manage_recipes", "view_inventory", "manage_inventory"] },
@@ -16,6 +16,8 @@ export const ROUTE_PERMISSIONS: { prefix: string; keys: string[] }[] = [
   { prefix: "/admin/ingredients-inventory", keys: ["view_inventory", "manage_inventory"] },
   { prefix: "/admin/purchase-orders", keys: ["manage_inventory"] },
   { prefix: "/admin/stock-reports", keys: ["view_inventory", "manage_inventory"] },
+  { prefix: "/admin/purchase-entries", keys: ["view_inventory", "manage_inventory"], roles: ["inventory_manager"] },
+  { prefix: "/admin/monthly-requirement", keys: ["view_inventory", "manage_inventory"], roles: ["inventory_manager"] },
   { prefix: "/admin/inventory", keys: ["view_inventory", "manage_inventory"] },
   { prefix: "/admin/students", keys: ["view_students"] },
   { prefix: "/admin/student-details", keys: ["view_students"] },
@@ -38,6 +40,8 @@ export const STAFF_NAV = [
   { to: "/admin/courses", label: "Courses", icon: BookOpen, keys: ["view_courses", "manage_courses"] },
   { to: "/admin/inventory", label: "Inventory", icon: Package, keys: ["view_inventory", "manage_inventory"] },
   { to: "/admin/stock-reports", label: "Stock Reports", icon: ClipboardList, keys: ["view_inventory", "manage_inventory"] },
+  { to: "/admin/purchase-entries", label: "Purchase Entry", icon: Package, keys: ["view_inventory", "manage_inventory"] },
+  { to: "/admin/monthly-requirement", label: "Monthly Requirement", icon: ClipboardList, keys: ["view_inventory", "manage_inventory"] },
   { to: "/admin/inventory-checklist", label: "Checklist", icon: ClipboardList, keys: ["view_inventory_checklist"] },
   { to: "/admin/daily-inventory", label: "Daily Requirements", icon: Utensils, keys: ["generate_inventory_requirements"] },
   { to: "/admin/students", label: "Students", icon: Users, keys: ["view_students"] },
@@ -50,6 +54,12 @@ export const STAFF_NAV = [
 export const permissionsForPath = (path: string): string[] | null => {
   const match = ROUTE_PERMISSIONS.find((r) => path === r.prefix || path.startsWith(r.prefix + "/"));
   return match ? match.keys : null;
+};
+
+/** Roles (other than admins) that may open a page without a specific permission switch. */
+export const rolesForPath = (path: string): string[] => {
+  const match = ROUTE_PERMISSIONS.find((r) => path === r.prefix || path.startsWith(r.prefix + "/"));
+  return match?.roles || [];
 };
 
 export const hasAny = (granted: string[], keys: string[]) => keys.some((k) => granted.includes(k));

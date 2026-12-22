@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { BakeryLoader } from './BakeryLoader';
-import { permissionsForPath } from '@/lib/staffAccess';
+import { permissionsForPath, rolesForPath } from '@/lib/staffAccess';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -110,6 +110,15 @@ export const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) 
               .eq('is_enabled', true)
               .in('permission_key', keys);
             permitted = !!perms && perms.length > 0;
+          }
+          const extraRoles = rolesForPath(window.location.pathname);
+          if (!permitted && extraRoles.length > 0) {
+            const { data: extra } = await supabase
+              .from('user_roles')
+              .select('role')
+              .eq('user_id', session.user.id)
+              .in('role', extraRoles as AppRole[]);
+            permitted = !!extra && extra.length > 0;
           }
         }
 

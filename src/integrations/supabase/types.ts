@@ -1893,6 +1893,63 @@ export type Database = {
         }
         Relationships: []
       }
+      purchase_entries: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          inventory_id: string | null
+          invoice_number: string | null
+          item_name: string
+          notes: string | null
+          purchase_date: string
+          quantity: number
+          rate: number
+          total_amount: number
+          unit: string
+          vendor_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          inventory_id?: string | null
+          invoice_number?: string | null
+          item_name: string
+          notes?: string | null
+          purchase_date: string
+          quantity: number
+          rate?: number
+          total_amount?: number
+          unit?: string
+          vendor_name: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          inventory_id?: string | null
+          invoice_number?: string | null
+          item_name?: string
+          notes?: string | null
+          purchase_date?: string
+          quantity?: number
+          rate?: number
+          total_amount?: number
+          unit?: string
+          vendor_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_entries_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       purchase_order_items: {
         Row: {
           created_at: string
@@ -2040,6 +2097,58 @@ export type Database = {
             columns: ["assessment_id"]
             isOneToOne: false
             referencedRelation: "assessments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recipe_attendance: {
+        Row: {
+          booking_id: string
+          class_date: string
+          created_at: string
+          id: string
+          marked_by: string | null
+          recipe_id: string
+          status: string
+          student_id: string
+          time_slot: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id: string
+          class_date: string
+          created_at?: string
+          id?: string
+          marked_by?: string | null
+          recipe_id: string
+          status: string
+          student_id: string
+          time_slot?: string | null
+        }
+        Update: {
+          booking_id?: string
+          class_date?: string
+          created_at?: string
+          id?: string
+          marked_by?: string | null
+          recipe_id?: string
+          status?: string
+          student_id?: string
+          time_slot?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_attendance_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recipe_attendance_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "recipes"
             referencedColumns: ["id"]
           },
         ]
@@ -2769,6 +2878,7 @@ export type Database = {
           completed_at: string | null
           created_at: string
           id: string
+          marked_by: string | null
           recipe_id: string
           status: string
           student_id: string
@@ -2779,6 +2889,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           id?: string
+          marked_by?: string | null
           recipe_id: string
           status?: string
           student_id: string
@@ -2788,6 +2899,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           id?: string
+          marked_by?: string | null
           recipe_id?: string
           status?: string
           student_id?: string
@@ -3098,6 +3210,14 @@ export type Database = {
           success: boolean
         }[]
       }
+      admin_set_recipe_completion: {
+        Args: {
+          p_completed: boolean
+          p_recipe_ids: string[]
+          p_student_id: string
+        }
+        Returns: number
+      }
       approve_inventory_checklist: {
         Args: { p_notes?: string; p_requirement_id: string }
         Returns: undefined
@@ -3194,6 +3314,10 @@ export type Database = {
         Returns: boolean
       }
       decrement_batch_seats: { Args: { batch_id: string }; Returns: undefined }
+      delete_purchase_entry: {
+        Args: { p_entry_id: string }
+        Returns: undefined
+      }
       generate_certificate_number: {
         Args: { p_course_id: string }
         Returns: string
@@ -3309,7 +3433,32 @@ export type Database = {
         Args: { p_recipe_id: string; p_student_id: string }
         Returns: boolean
       }
+      monthly_requirement_report: {
+        Args: { p_basis?: string; p_month: string }
+        Returns: {
+          category: string
+          closing_stock: number
+          estimated_amount: number
+          inventory_id: string
+          item_name: string
+          purchase_amount: number
+          rate: number
+          required_quantity: number
+          to_purchase: number
+          unit: string
+        }[]
+      }
       receive_purchase_order: { Args: { p_po_id: string }; Returns: undefined }
+      record_purchase_entries: {
+        Args: {
+          p_invoice_number?: string
+          p_items: Json
+          p_notes?: string
+          p_purchase_date: string
+          p_vendor_name: string
+        }
+        Returns: number
+      }
       release_application_to_vendor: {
         Args: { p_application_id: string }
         Returns: boolean

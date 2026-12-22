@@ -53,6 +53,24 @@ import { ImportButton } from "@/components/ImportButton";
 import { studentsImport } from "@/lib/importConfigs";
 import { useUserRoles } from "@/hooks/useUserRoles";
 import { BakeryLoader } from "@/components/BakeryLoader";
+import { RecipeCompletionDialog } from "@/components/admin/RecipeCompletionDialog";
+
+/** One spreadsheet row per enrolled student. */
+const toExportRow = (e: any) => ({
+                student_code: e.student_code ?? "",
+                first_name: e.profile?.first_name ?? "",
+                last_name: e.profile?.last_name ?? "",
+                email: e.profile?.email ?? "",
+                phone: e.profile?.phone ?? "",
+                city: (e.profile as any)?.city ?? "",
+                course: e.courses?.title ?? "",
+                status: e.status,
+                progress: e.progress ?? 0,
+                payment_completed: e.payment_completed ?? false,
+                attendance_completed: e.attendance_completed ?? false,
+                enrollment_date: e.enrollment_date ?? e.created_at,
+                created_at: e.created_at,
+              });
 
 const Students = () => {
   const [searchParams] = useSearchParams();
@@ -63,6 +81,7 @@ const Students = () => {
   const [activeTab, setActiveTab] = useState(() => searchParams.get("tab") === "awaiting" ? "awaiting" : "enrolled");
   const [onlineClassStudent, setOnlineClassStudent] = useState<{ id: string; name: string } | null>(null);
   const [viewEnrollment, setViewEnrollment] = useState<any>(null);
+  const [recipesEnrollment, setRecipesEnrollment] = useState<any>(null);
   const queryClient = useQueryClient();
 
   // Awaiting tab state
@@ -415,21 +434,7 @@ const Students = () => {
           {isSuperAdmin && (
             <ExportButton
               filename="students"
-              data={(enrollments || []).map((e: any) => ({
-                student_code: e.student_code ?? "",
-                first_name: e.profile?.first_name ?? "",
-                last_name: e.profile?.last_name ?? "",
-                email: e.profile?.email ?? "",
-                phone: e.profile?.phone ?? "",
-                city: (e.profile as any)?.city ?? "",
-                course: e.courses?.title ?? "",
-                status: e.status,
-                progress: e.progress ?? 0,
-                payment_completed: e.payment_completed ?? false,
-                attendance_completed: e.attendance_completed ?? false,
-                enrollment_date: e.enrollment_date ?? e.created_at,
-                created_at: e.created_at,
-              }))}
+              data={(enrollments || []).map(toExportRow)}
             />
           )}
           </div>
@@ -518,10 +523,12 @@ const Students = () => {
                     <SelectItem value="onhold">On Hold</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button variant="outline" className="gap-2">
-                  <Download className="h-4 w-4" />
-                  Export
-                </Button>
+                <ExportButton
+                  filename="students"
+                  label="Export"
+                  size="default"
+                  data={filteredEnrollments.map(toExportRow)}
+                />
               </div>
 
               <div className="rounded-md border">
@@ -592,6 +599,12 @@ const Students = () => {
                               <MonitorPlay className="h-4 w-4 mr-1" />
                               Online Class
                             </Button>
+                            {roles?.isAdmin && (
+                              <Button variant="outline" size="sm" onClick={() => setRecipesEnrollment(enrollment)}>
+                                <CheckCircle className="h-4 w-4 mr-1" />
+                                Recipes
+                              </Button>
+                            )}
                             <Button variant="outline" size="sm" onClick={() => setViewEnrollment(enrollment)}>View</Button>
                           </div>
                         </TableCell>
@@ -1110,6 +1123,14 @@ const Students = () => {
           id: viewEnrollment.student_id,
           name: `${viewEnrollment.profile?.first_name || ''} ${viewEnrollment.profile?.last_name || ''}`.trim(),
         }) : undefined}
+      />
+      <RecipeCompletionDialog
+        open={!!recipesEnrollment}
+        onClose={() => setRecipesEnrollment(null)}
+        studentId={recipesEnrollment?.student_id || ""}
+        studentName={`${recipesEnrollment?.profile?.first_name || ""} ${recipesEnrollment?.profile?.last_name || ""}`.trim()}
+        courseId={recipesEnrollment?.course_id || ""}
+        courseTitle={recipesEnrollment?.courses?.title || ""}
       />
     </div>
   );

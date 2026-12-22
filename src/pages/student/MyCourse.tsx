@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "react-router-dom";
 import { Clock, CheckCircle, Loader2, CalendarCheck, Info, BookOpen } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -69,7 +70,7 @@ const MyCourse = () => {
 
       const { data: bookings, error: bookingsError } = await supabase
         .from('bookings')
-        .select('recipe_id, booking_date, time_slot, status')
+        .select('recipe_id, recipe_ids, booking_date, time_slot, status')
         .eq('student_id', user.id)
         .eq('course_id', enrollment.course_id)
         .in('status', ['confirmed', 'pending']);
@@ -110,25 +111,34 @@ const MyCourse = () => {
     ? format(addMonths(parseISO(enrollment.enrollment_date), durationMonths), 'MMM d, yyyy')
     : 'N/A';
 
-  const getRecipeStatus = (recipeId: string) => {
-    const progressItem = recipesData?.progress?.find(p => p.recipe_id === recipeId);
-    if (progressItem?.status === 'completed') return 'completed';
-    return 'available';
-  };
+  const today = format(new Date(), 'yyyy-MM-dd');
 
-  // Students see only what is still pending; completed recipes are counted in the progress above.
-  const pendingRecipes = (recipesData?.recipes || [])
-    .map((recipe: any, index: number) => ({ recipe, index }))
-    .filter(({ recipe }) => getRecipeStatus(recipe.id) !== 'completed');
+  // Earliest upcoming class in which this recipe is scheduled (a booking can hold several recipes)
+  const getRecipeBooking = (recipeId: string) =>
+    (recipesData?.bookings || [])
+      .filter((b: any) => b.booking_date >= today && (b.recipe_id === recipeId || (b.recipe_ids || []).includes(recipeId)))
+      .sort((x: any, y: any) => x.booking_date.localeCompare(y.booking_date))[0];
 
-  const getCompletionDate = (recipeId: string) => {
-    const progressItem = recipesData?.progress?.find(p => p.recipe_id === recipeId && p.status === 'completed');
-    return progressItem?.completed_at ? format(parseISO(progressItem.completed_at), 'MMM d, yyyy') : null;
-  };
+  const allRecipes = (recipesData?.recipes || []).map((recipe: any, index: number) => ({
+    recipe,
+    index,
+    booking: getRecipeBooking(recipe.id),
+    progress: recipesData?.progress?.find((p: any) => p.recipe_id === recipe.id && p.status === 'completed'),
+  }));
 
-  const getRecipeBooking = (recipeId: string) => {
-    return recipesData?.bookings?.find(b => b.recipe_id === recipeId);
-  };
+  // Upcoming = not completed yet: scheduled ones first by date, then the rest in course order
+  const upcomingRecipes = allRecipes
+    .filter((r) => !r.progress)
+    .sort((x, y) => {
+      if (x.booking && y.booking) return x.booking.booking_date.localeCompare(y.booking.booking_date) || x.index - y.index;
+      if (x.booking) return -1;
+      if (y.booking) return 1;
+      return x.index - y.index;
+    });
+
+  const completedRecipes = allRecipes
+    .filter((r) => !!r.progress)
+    .sort((x, y) => String(y.progress?.completed_at || '').localeCompare(String(x.progress?.completed_at || '')));
 
   if (enrollmentLoading) {
     return (
@@ -233,86 +243,100 @@ const MyCourse = () => {
           <div className="flex items-start gap-3 p-4 mb-6 rounded-xl bg-muted/50 border border-border/60">
             <Info className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-0.5" />
             <p className="text-sm text-muted-foreground">
-              Recipe completion is determined by your attendance records. When you attend a session and the chef marks it complete, it will be reflected here automatically.
+              A recipe moves to Completed automatically when you attend its class and the chef marks you present for that recipe.
             </p>
           </div>
 
-          {/* Recipe List */}
+          {/* Recipe List: upcoming and completed shown separately */}
           <Card className="p-6 border-border/60">
-            <div className="flex items-start justify-between mb-6">
-              <div>
-                <h3 className="text-xl font-semibold">Pending Recipes</h3>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Recipes you still have to complete, in course order
-                </p>
-              </div>
-              <Badge variant={overallProgress === 100 ? "default" : "secondary"}>
-                {pendingRecipes.length === 0 && totalCount > 0 ? "All done" : `${pendingRecipes.length} pending`}
-              </Badge>
-            </div>
-
             {recipesLoading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-6 w-6 animate-spin" />
               </div>
             ) : (
-              <div className="space-y-3">
-                {pendingRecipes.map(({ recipe, index }) => {
-                  const status = getRecipeStatus(recipe.id);
-                  const completionDate = getCompletionDate(recipe.id);
-                  const existingBooking = getRecipeBooking(recipe.id);
-                  const isCompleted = status === 'completed';
+              <Tabs defaultValue="upcoming">
+                <TabsList className="mb-4 grid w-full grid-cols-2 sm:w-auto sm:inline-grid">
+                  <TabsTrigger value="upcoming">Upcoming ({upcomingRecipes.length})</TabsTrigger>
+                  <TabsTrigger value="completed">Completed ({completedRecipes.length})</TabsTrigger>
+                </TabsList>
 
-                  return (
-                    <div key={recipe.id} className="border border-border rounded-lg overflow-hidden">
-                      <div className="flex items-center justify-between p-4 bg-card hover:bg-accent/30 transition-colors">
+                <TabsContent value="upcoming">
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Recipes you still have to complete, with the class date once it is scheduled
+                  </p>
+                  <div className="space-y-3">
+                    {upcomingRecipes.map(({ recipe, index, booking }) => (
+                      <div key={recipe.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between p-4 border border-border rounded-lg bg-card">
                         <div className="flex items-center gap-3">
                           <span className="text-sm font-mono text-muted-foreground w-6">{index + 1}.</span>
-                          {isCompleted ? (
-                            <CheckCircle className="h-5 w-5 text-green-600" />
-                          ) : existingBooking ? (
-                            <CalendarCheck className="h-5 w-5 text-blue-600" />
+                          {booking ? (
+                            <CalendarCheck className="h-5 w-5 text-primary flex-shrink-0" />
                           ) : (
-                            <Clock className="h-5 w-5 text-muted-foreground" />
+                            <Clock className="h-5 w-5 text-muted-foreground flex-shrink-0" />
                           )}
                           <div>
                             <span className="font-medium">{recipe.title}</span>
                             {recipe.difficulty && (
                               <span className="ml-2 text-xs text-muted-foreground">({recipe.difficulty})</span>
                             )}
-                            {isCompleted && completionDate && (
-                              <p className="text-xs text-green-600 mt-0.5">Completed: {completionDate}</p>
-                            )}
-                            {existingBooking && !isCompleted && (
-                              <p className="text-xs text-blue-600 mt-0.5">
-                                Booked: {existingBooking.booking_date} at {existingBooking.time_slot}
-                              </p>
-                            )}
+                            <p className={`text-xs mt-0.5 ${booking ? 'text-primary' : 'text-muted-foreground'}`}>
+                              {booking
+                                ? `Scheduled: ${format(parseISO(booking.booking_date), 'EEE, d MMM yyyy')} · ${booking.time_slot}`
+                                : 'Not scheduled yet'}
+                            </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          {isCompleted && (
-                            <Badge className="bg-green-600 hover:bg-green-600 text-white gap-1">
-                              <CheckCircle className="h-3 w-3" />
-                              Completed
-                            </Badge>
-                          )}
-                        </div>
+                        <Badge variant={booking ? "default" : "secondary"} className="self-start sm:self-auto">
+                          {booking ? 'Scheduled' : 'Pending'}
+                        </Badge>
                       </div>
-                    </div>
-                  );
-                })}
-                {pendingRecipes.length === 0 && totalCount > 0 && (
-                  <p className="text-center text-muted-foreground py-4">
-                    You have completed every recipe in this course. Nothing is pending.
-                  </p>
-                )}
-                {(!recipesData?.recipes || recipesData.recipes.length === 0) && (
-                  <p className="text-center text-muted-foreground py-4">
-                    No recipes available for this course yet.
-                  </p>
-                )}
-              </div>
+                    ))}
+                    {upcomingRecipes.length === 0 && totalCount > 0 && (
+                      <p className="text-center text-muted-foreground py-4">
+                        You have completed every recipe in this course. Nothing is pending.
+                      </p>
+                    )}
+                    {totalCount === 0 && (
+                      <p className="text-center text-muted-foreground py-4">
+                        No recipes available for this course yet.
+                      </p>
+                    )}
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="completed">
+                  <p className="text-sm text-muted-foreground mb-4">Recipes you have finished</p>
+                  <div className="space-y-3">
+                    {completedRecipes.map(({ recipe, index, progress }) => (
+                      <div key={recipe.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between p-4 border border-border rounded-lg bg-card">
+                        <div className="flex items-center gap-3">
+                          <span className="text-sm font-mono text-muted-foreground w-6">{index + 1}.</span>
+                          <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" />
+                          <div>
+                            <span className="font-medium">{recipe.title}</span>
+                            <p className="text-xs text-green-700 mt-0.5">
+                              {progress?.marked_by
+                                ? 'Marked completed by the academy'
+                                : progress?.completed_at
+                                  ? `Completed: ${format(parseISO(progress.completed_at), 'EEE, d MMM yyyy')}`
+                                  : 'Completed'}
+                            </p>
+                          </div>
+                        </div>
+                        <Badge className="bg-green-600 hover:bg-green-600 text-white gap-1 self-start sm:self-auto">
+                          <CheckCircle className="h-3 w-3" />
+                          Completed
+                        </Badge>
+                      </div>
+                    ))}
+                    {completedRecipes.length === 0 && (
+                      <p className="text-center text-muted-foreground py-4">
+                        No recipes completed yet. They will appear here as soon as the chef marks you present.
+                      </p>
+                    )}
+                  </div>
+                </TabsContent>
+              </Tabs>
             )}
           </Card>
         </div>

@@ -12,6 +12,8 @@ import { format, addDays, parseISO } from "date-fns";
 import { useState } from "react";
 import { BakeryLoader } from "@/components/BakeryLoader";
 import { RecipeIngredientsList } from "@/components/chef/RecipeIngredientsList";
+import { StudentDayRecipesDialog } from "@/components/chef/StudentDayRecipesDialog";
+import { fetchRecipeMarks, recipeStatus } from "@/lib/chefAttendance";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +31,7 @@ const ChefDashboard = () => {
   const [attendanceState, setAttendanceState] = useState<Record<string, Record<string, 'present' | 'absent'>>>({});
   const [confirmBatchId, setConfirmBatchId] = useState<string | null>(null);
   const [sessionNotes, setSessionNotes] = useState<Record<string, string>>({});
+  const [viewStudent, setViewStudent] = useState<{ id: string; name: string } | null>(null);
 
   // Fetch chef profile
   const { data: profile } = useQuery({
@@ -78,6 +81,9 @@ const ChefDashboard = () => {
         : { data: [] as { id: string; title: string }[] };
       const recipeTitleMap = new Map((recipeRows || []).map((r: any) => [r.id, r.title]));
 
+      // Attendance is recorded per recipe, so each recipe of a booking has its own status
+      const marks = await fetchRecipeMarks(allBookings.map((b: any) => b.id));
+
       // Get student profiles
       const studentIds = [...new Set(allBookings.map(b => b.student_id))];
       const { data: profiles } = studentIds.length > 0
@@ -116,7 +122,7 @@ const ChefDashboard = () => {
             id: b.student_id,
             name: p ? `${p.first_name} ${p.last_name}` : 'Unknown',
             bookingId: b.id,
-            bookingStatus: b.status
+            bookingStatus: recipeStatus(b.status, b.id, rid, marks)
           });
         });
       });
@@ -285,7 +291,7 @@ const ChefDashboard = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['chef-todays-batches'] });
-      toast({ title: "Batch Completed", description: "Attendance confirmed and inventory deducted atomically." });
+      toast({ title: "Recipe Completed", description: "Attendance saved for this recipe only. Other recipes stay open until you mark them." });
       setConfirmBatchId(null);
     },
     onError: (error: Error) => {
@@ -422,10 +428,17 @@ const ChefDashboard = () => {
                     return (
                       <div key={student.id} className="flex items-center justify-between p-3 rounded-lg border bg-card">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-sm">{student.name}</span>
+                          <button
+                            type="button"
+                            className="font-medium text-sm text-left underline decoration-dotted underline-offset-4 hover:text-primary"
+                            title="See all of this student's recipes and ingredients for today"
+                            onClick={() => setViewStudent({ id: student.id, name: student.name })}
+                          >
+                            {student.name}
+                          </button>
                           {alreadyProcessed && (
                             <Badge className={student.bookingStatus === 'attended' ? 'bg-green-500' : 'bg-red-500'}>
-                              {student.bookingStatus === 'attended' ? 'Present' : 'No Show'}
+                              {student.bookingStatus === 'attended' ? 'Present' : 'Absent'}
                             </Badge>
                           )}
                           {!alreadyProcessed && currentMark && (
@@ -534,13 +547,28 @@ const ChefDashboard = () => {
         )}
       </div>
 
+      <StudentDayRecipesDialog
+        open={!!viewStudent}
+        onClose={() => setViewStudent(null)}
+        studentName={viewStudent?.name || ''}
+        dateLabel={format(new Date(), 'EEEE, MMMM d')}
+        recipes={(todaysBatches || [])
+          .filter(b => b.students.some(s => s.id === viewStudent?.id))
+          .map(b => ({
+            recipeId: b.recipeId,
+            title: b.recipeTitle,
+            timeSlot: b.timeSlot,
+            status: b.students.find(s => s.id === viewStudent?.id)?.bookingStatus || 'confirmed',
+          }))}
+      />
+
       {/* Confirmation Dialog */}
       <AlertDialog open={!!confirmBatchId} onOpenChange={() => setConfirmBatchId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm Batch Completion</AlertDialogTitle>
             <AlertDialogDescription>
-              This will finalize attendance, update recipe progress, deduct inventory for present students, and apply no-show rules. This action cannot be undone.
+              This saves attendance for this recipe only. Students marked present get this recipe completed and its ingredients are deducted from stock. Their other recipes are not affected. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

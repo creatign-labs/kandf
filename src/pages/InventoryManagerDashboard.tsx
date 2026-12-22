@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Package, Search, Plus, AlertTriangle } from "lucide-react";
+import { Package, Search, Plus, AlertTriangle, ShoppingCart, ClipboardList } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ExportButton } from "@/components/ExportButton";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { BakeryLoader } from "@/components/BakeryLoader";
@@ -89,7 +91,17 @@ const InventoryManagerDashboard = () => {
             <h1 className="text-2xl font-bold">Inventory</h1>
             <p className="text-muted-foreground text-sm">View and update Closing Stock</p>
           </div>
-          <Button onClick={() => setAddOpen(true)}><Plus className="h-4 w-4 mr-2" />Add Item</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" asChild><Link to="/admin/purchase-entries"><ShoppingCart className="h-4 w-4 mr-2" />Purchase Entry</Link></Button>
+            <Button variant="outline" asChild><Link to="/admin/monthly-requirement"><ClipboardList className="h-4 w-4 mr-2" />Monthly Requirement</Link></Button>
+            <ExportButton
+              label="Export Stock"
+              size="default"
+              filename="inventory"
+              data={items.map((i) => ({ name: i.name, category: i.category ?? "", unit: i.unit, closing_stock: i.current_stock, reorder_level: i.reorder_level }))}
+            />
+            <Button onClick={() => setAddOpen(true)}><Plus className="h-4 w-4 mr-2" />Add Item</Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">

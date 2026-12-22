@@ -3424,6 +3424,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_active_vendor: { Args: { _user_id: string }; Returns: boolean }
       is_super_admin: { Args: { _user_id: string }; Returns: boolean }
       mark_advance_paid: {
         Args: { p_payment_id: string; p_student_id: string }

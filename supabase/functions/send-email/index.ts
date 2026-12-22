@@ -110,7 +110,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    console.log(`Sending email to ${to} with subject: ${subject}`);
 
     const resendResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",

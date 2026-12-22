@@ -1,3 +1,5 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -30,7 +32,29 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { to, name } = await req.json();
+    const payload = await req.json();
+    const to = typeof payload?.to === "string" ? payload.to.trim() : "";
+    const name = String(payload?.name ?? "").slice(0, 100)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+    // Only acknowledge an enquiry that was actually submitted in the last 15 minutes
+    if (to && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(to) && to.length <= 254) {
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const { data: recentLead } = await admin.from("leads").select("id")
+        .ilike("email", to.replace(/[\\%_]/g, (m: string) => "\\" + m))
+        .gte("created_at", new Date(Date.now() - 15 * 60 * 1000).toISOString()).limit(1);
+      if (!recentLead?.length) {
+        return new Response(JSON.stringify({ error: "No recent enquiry for this address" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    } else {
+      return new Response(JSON.stringify({ error: "Recipient email is required" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     if (!to) {
       return new Response(JSON.stringify({ error: "Recipient email is required" }), {

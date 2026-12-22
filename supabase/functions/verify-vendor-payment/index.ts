@@ -84,7 +84,9 @@ serve(async (req) => {
     if (paymentRow.vendor_profile_id) {
       await admin.from("vendor_profiles")
         .update({ approval_status: "pending", updated_at: new Date().toISOString() })
-        .eq("id", paymentRow.vendor_profile_id);
+        .eq("id", paymentRow.vendor_profile_id)
+        .eq("user_id", user.id)
+        .eq("approval_status", "pending_payment");
     }
     await admin.from("vendor_access_approvals")
       .update({ status: "pending", updated_at: new Date().toISOString() })

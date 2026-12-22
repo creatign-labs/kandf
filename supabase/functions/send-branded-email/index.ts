@@ -29,6 +29,13 @@ Deno.serve(async (req) => {
       template: TemplateName; to: string; data?: Record<string, any>; triggered_by?: string | null;
     };
 
+    if (typeof template !== "string" || typeof to !== "string" || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(to) || to.length > 254
+        || typeof data !== "object" || data === null || Array.isArray(data)) {
+      return new Response(JSON.stringify({ error: "Invalid request" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     if (!template || !to) {
       return new Response(JSON.stringify({ error: "template and to are required" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -36,8 +43,25 @@ Deno.serve(async (req) => {
     }
 
     // Auth check unless public template
-    let actorId: string | null = triggered_by;
-    if (!PUBLIC_TEMPLATES.includes(template)) {
+    let actorId: string | null = null;
+    if (PUBLIC_TEMPLATES.includes(template)) {
+      // The enquiry acknowledgement only goes to someone who has just submitted the enquiry form
+      const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+      const { data: recentLead } = await admin.from("leads").select("id")
+        .ilike("email", to.replace(/[\\%_]/g, (m) => "\\" + m)).gte("created_at", since).limit(1);
+      if (!recentLead?.length) {
+        return new Response(JSON.stringify({ error: "No recent enquiry for this address" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { count: alreadySent } = await admin.from("email_logs").select("id", { count: "exact", head: true })
+        .eq("template", template).ilike("recipient", to.replace(/[\\%_]/g, (m) => "\\" + m)).gte("created_at", since);
+      if ((alreadySent || 0) > 0) {
+        return new Response(JSON.stringify({ success: true, skipped: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    } else {
       const authHeader = req.headers.get("Authorization");
       if (!authHeader) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
@@ -50,6 +74,16 @@ Deno.serve(async (req) => {
           return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
         }
         actorId = u.user.id;
+        // Staff may email anyone on record; everyone else may only email themselves
+        const { data: staff } = await admin.from("user_roles").select("role")
+          .eq("user_id", u.user.id).in("role", ["admin", "super_admin"]);
+        if (!staff?.length && (u.user.email || "").toLowerCase() !== to.toLowerCase()) {
+          return new Response(JSON.stringify({ error: "Forbidden" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      } else {
+        actorId = typeof triggered_by === "string" ? triggered_by : null;
       }
     }
 

@@ -23,9 +23,11 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    const { scheduleId, amount, receipt } = await req.json();
+    const reqBody = await req.json().catch(() => null);
+    const scheduleId = typeof reqBody?.scheduleId === 'string' ? reqBody.scheduleId : '';
 
-    if (!scheduleId || !amount || !receipt) {
+    // The payment link's ID is the only input; amount and receipt always come from stored data
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(scheduleId)) {
       return new Response(
         JSON.stringify({ error: 'Missing required fields' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -42,25 +44,26 @@ serve(async (req) => {
     if (scheduleError || !schedule) {
       console.error('Schedule not found:', scheduleError);
       return new Response(
-        JSON.stringify({ error: 'Payment schedule not found' }),
-        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: 'This payment link is not valid' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
     if (schedule.status === 'paid') {
       return new Response(
-        JSON.stringify({ error: 'This payment has already been completed' }),
+        JSON.stringify({ error: 'This payment link is not valid' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // Validate amount matches
-    if (Number(schedule.amount) !== Number(amount)) {
+    const amount = Number(schedule.amount);
+    if (!(amount > 0)) {
       return new Response(
-        JSON.stringify({ error: 'Payment amount mismatch' }),
+        JSON.stringify({ error: 'This payment link is not valid' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
+    const receipt = `pub_${scheduleId.replace(/-/g, '').slice(0, 20)}_${Date.now().toString(36)}`.slice(0, 40);
 
     console.log('Creating public payment order for schedule:', scheduleId);
 
@@ -73,7 +76,7 @@ serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        amount: amount * 100, // Convert to paise
+        amount: Math.round(amount * 100), // Convert to paise
         currency: 'INR',
         receipt,
         notes: {
@@ -95,7 +98,7 @@ serve(async (req) => {
     console.log('Razorpay order created:', order.id);
 
     return new Response(
-      JSON.stringify({ order }),
+      JSON.stringify({ order: { id: order.id, amount: order.amount, currency: order.currency } }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {

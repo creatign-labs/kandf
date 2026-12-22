@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { escapeHtml } from "@/lib/emailTemplates";
 import { Header } from "@/components/Header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -397,11 +398,11 @@ const BookingRecipeAssignment = () => {
       `;
       const detailRows = `
         <table style="width:100%; border-collapse:collapse; margin:16px 0;">
-          <tr><td style="padding:8px; border-bottom:1px solid #f0e6d8; color:#71717a;">Date</td><td style="padding:8px; border-bottom:1px solid #f0e6d8; font-weight:600;">${dateStr}</td></tr>
-          <tr><td style="padding:8px; border-bottom:1px solid #f0e6d8; color:#71717a;">Time Slot</td><td style="padding:8px; border-bottom:1px solid #f0e6d8; font-weight:600;">${timeSlot}</td></tr>
-          <tr><td style="padding:8px; border-bottom:1px solid #f0e6d8; color:#71717a;">Recipe(s)</td><td style="padding:8px; border-bottom:1px solid #f0e6d8; font-weight:600;">${recipesList}</td></tr>
-          <tr><td style="padding:8px; border-bottom:1px solid #f0e6d8; color:#71717a;">Chef(s)</td><td style="padding:8px; border-bottom:1px solid #f0e6d8; font-weight:600;">${chefsList}</td></tr>
-          <tr><td style="padding:8px; color:#71717a;">Table</td><td style="padding:8px; font-weight:600;">${tablesList}</td></tr>
+          <tr><td style="padding:8px; border-bottom:1px solid #f0e6d8; color:#71717a;">Date</td><td style="padding:8px; border-bottom:1px solid #f0e6d8; font-weight:600;">${escapeHtml(dateStr)}</td></tr>
+          <tr><td style="padding:8px; border-bottom:1px solid #f0e6d8; color:#71717a;">Time Slot</td><td style="padding:8px; border-bottom:1px solid #f0e6d8; font-weight:600;">${escapeHtml(timeSlot)}</td></tr>
+          <tr><td style="padding:8px; border-bottom:1px solid #f0e6d8; color:#71717a;">Recipe(s)</td><td style="padding:8px; border-bottom:1px solid #f0e6d8; font-weight:600;">${escapeHtml(recipesList)}</td></tr>
+          <tr><td style="padding:8px; border-bottom:1px solid #f0e6d8; color:#71717a;">Chef(s)</td><td style="padding:8px; border-bottom:1px solid #f0e6d8; font-weight:600;">${escapeHtml(chefsList)}</td></tr>
+          <tr><td style="padding:8px; color:#71717a;">Table</td><td style="padding:8px; font-weight:600;">${escapeHtml(tablesList)}</td></tr>
         </table>
       `;
 
@@ -411,7 +412,7 @@ const BookingRecipeAssignment = () => {
       if (studentProfile?.email) {
         const studentHtml = `${baseStyles}
           <div style="padding:24px;">
-            <h2 style="color:#1a1a1a; margin-top:0;">Hi ${studentProfile.first_name || "there"},</h2>
+            <h2 style="color:#1a1a1a; margin-top:0;">Hi ${escapeHtml(studentProfile.first_name || "there")},</h2>
             <p style="color:#3f3f46;">Your slot has been confirmed. Here are the details:</p>
             ${detailRows}
             <p style="color:#71717a; font-size:13px;">Please arrive on time and reach out to the academy if you have any questions.</p>
@@ -434,11 +435,11 @@ const BookingRecipeAssignment = () => {
         if (!chef.email) return;
         const chefHtml = `${baseStyles}
           <div style="padding:24px;">
-            <h2 style="color:#1a1a1a; margin-top:0;">Hi Chef ${chef.first_name || ""},</h2>
+            <h2 style="color:#1a1a1a; margin-top:0;">Hi Chef ${escapeHtml(chef.first_name || "")},</h2>
             <p style="color:#3f3f46;">You have been assigned to the following session:</p>
             ${detailRows.replace(
               `<tr><td style="padding:8px; color:#71717a;">Table</td>`,
-              `<tr><td style="padding:8px; border-bottom:1px solid #f0e6d8; color:#71717a;">Student</td><td style="padding:8px; border-bottom:1px solid #f0e6d8; font-weight:600;">${studentProfile?.first_name || ""} ${studentProfile?.last_name || ""}</td></tr><tr><td style="padding:8px; color:#71717a;">Table</td>`
+              `<tr><td style="padding:8px; border-bottom:1px solid #f0e6d8; color:#71717a;">Student</td><td style="padding:8px; border-bottom:1px solid #f0e6d8; font-weight:600;">${escapeHtml(`${studentProfile?.first_name || ""} ${studentProfile?.last_name || ""}`)}</td></tr><tr><td style="padding:8px; color:#71717a;">Table</td>`
             )}
             <p style="color:#71717a; font-size:13px;">Please prepare accordingly.</p>
           </div>

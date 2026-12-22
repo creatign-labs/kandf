@@ -85,6 +85,13 @@
       "when": 1797966134505,
       "tag": "0011_students_cannot_complete_own_recipes",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797966859938,
+      "tag": "0012_security_hardening_round_three",
+      "breakpoints": true
     }
   ]
 }

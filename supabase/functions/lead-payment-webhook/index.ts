@@ -153,7 +153,7 @@ serve(async (req) => {
       let studentId: string;
 
       if (existingUser) {
-        console.log('User already exists with email:', lead.email);
+        console.log('An account already exists for lead', leadId);
         studentId = existingUser.id;
       } else {
         // Create auth user (auto-confirmed)

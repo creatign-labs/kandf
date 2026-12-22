@@ -50,6 +50,12 @@ serve(async (req) => {
       throw new Error('Payment verification failed');
     }
 
+    // A valid signature is not enough: the order must have been created for this instalment
+    const order = await fetchOrder(razorpay_order_id);
+    if (!orderMatches(order, { type: 'public_payment_link', scheduleId: String(scheduleId) })) {
+      throw new Error('Payment verification failed');
+    }
+
     // Fetch the payment schedule to get enrollment_id
     const { data: schedule, error: scheduleError } = await supabase
       .from('payment_schedules')
@@ -58,7 +64,7 @@ serve(async (req) => {
       .single();
 
     if (scheduleError || !schedule) {
-      throw new Error('Payment schedule not found');
+      throw new Error('Payment verification failed');
     }
 
     if (schedule.status === 'paid') {
@@ -70,7 +76,6 @@ serve(async (req) => {
     }
 
     // The order must have been created by our server for this exact instalment and amount
-    const order = await fetchOrder(razorpay_order_id);
     if (!orderMatches(
       order,
       { type: 'public_payment_link', scheduleId: String(scheduleId) },

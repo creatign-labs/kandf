@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     let studentId: string;
 
     if (existingUser) {
-      console.log("User already exists with email:", lead.email);
+      console.log("An account already exists for this lead:", leadId);
       studentId = existingUser.id;
     } else {
       // Generate password

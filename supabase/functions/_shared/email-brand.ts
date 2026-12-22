@@ -72,7 +72,22 @@ export type TemplateName =
 
 export interface RenderResult { subject: string; html: string; }
 
+const escapeHtml = (v: unknown) =>
+  String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const unescapeHtml = (s: string) =>
+  s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+
+/** Values supplied by callers are escaped before they are placed in the email HTML; the subject stays plain text. */
 export function renderTemplate(template: TemplateName, data: Record<string, any>): RenderResult {
+  const safe: Record<string, any> = {};
+  for (const [k, v] of Object.entries(data || {})) {
+    safe[k] = typeof v === "string" || typeof v === "number" ? escapeHtml(String(v).slice(0, 300)) : v == null || typeof v === "boolean" ? v : "";
+  }
+  const out = renderTemplateRaw(template, safe);
+  return { subject: unescapeHtml(out.subject).replace(/[\r\n]+/g, " "), html: out.html };
+}
+
+function renderTemplateRaw(template: TemplateName, data: Record<string, any>): RenderResult {
   const name = data.name || "there";
   switch (template) {
     case "enquiry_ack":

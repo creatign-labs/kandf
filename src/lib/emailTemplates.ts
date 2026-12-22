@@ -1,3 +1,7 @@
+/** Makes text safe to place inside email HTML. */
+export const escapeHtml = (v: unknown) =>
+  String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
 export const studentCredentialsEmail = ({
   studentName,
   studentId,
@@ -83,7 +87,7 @@ export const studentCredentialsEmail = ({
 </html>
 `;
 
-export const vendorCredentialsEmail = ({
+const vendorCredentialsEmailRaw = ({
   vendorName,
   companyName,
   vendorCode,
@@ -167,6 +171,10 @@ export const vendorCredentialsEmail = ({
 </body>
 </html>
 `;
+
+/** Vendor-supplied names are escaped before they go into the email. */
+export const vendorCredentialsEmail = (p: Parameters<typeof vendorCredentialsEmailRaw>[0]) =>
+  vendorCredentialsEmailRaw({ ...p, vendorName: escapeHtml(p.vendorName), companyName: escapeHtml(p.companyName), vendorCode: escapeHtml(p.vendorCode), email: escapeHtml(p.email) });
 
 export const paymentReceiptEmail = ({
   studentName,

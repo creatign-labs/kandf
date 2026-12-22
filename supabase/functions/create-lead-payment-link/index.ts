@@ -140,7 +140,7 @@ serve(async (req) => {
       if (digits.length >= 8 && digits.length <= 14) {
         contact = raw.startsWith('+') ? `+${digits}` : digits;
       } else {
-        console.warn(`Skipping invalid phone for Razorpay: "${raw}" (${digits.length} digits)`);
+        console.warn('Skipping invalid phone for Razorpay payment link');
       }
     }
 

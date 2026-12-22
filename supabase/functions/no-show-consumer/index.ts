@@ -54,7 +54,21 @@ Deno.serve(async (req) => {
     let consumed = 0;
     const lockedStudents = new Set<string>();
 
+    // Bookings where the chef has already marked at least one recipe are closed
+    // by the recipe-wise attendance rule, never as an automatic no-show.
+    const openIds = (bookings || []).map((b) => b.id);
+    const partlyMarked = new Set<string>();
+    for (let i = 0; i < openIds.length; i += 100) {
+      const { data: marks, error: marksErr } = await admin
+        .from("recipe_attendance")
+        .select("booking_id")
+        .in("booking_id", openIds.slice(i, i + 100));
+      if (marksErr) throw marksErr;
+      (marks || []).forEach((m) => partlyMarked.add(m.booking_id));
+    }
+
     for (const b of bookings || []) {
+      if (partlyMarked.has(b.id)) continue;
       const start = parseSlotStart(b.booking_date, b.time_slot);
       if (!start) continue;
       const cutoff = new Date(start.getTime() + GRACE_MINUTES * 60_000);

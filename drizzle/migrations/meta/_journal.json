@@ -78,6 +78,13 @@
       "when": 1797965490856,
       "tag": "0010_recipe_attendance_purchases_monthly_report",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797966134505,
+      "tag": "0011_students_cannot_complete_own_recipes",
+      "breakpoints": true
     }
   ]
 }

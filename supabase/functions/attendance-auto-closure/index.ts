@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
     console.log(`Processing attendance auto-closure for date: ${today}`);
 
     // Get all confirmed bookings for today
-    const { data: bookings, error: bookingsError } = await supabaseAdmin
+    const { data: allBookings, error: bookingsError } = await supabaseAdmin
       .from('bookings')
       .select(`
         id,
@@ -48,6 +48,20 @@ Deno.serve(async (req) => {
       console.error('Error fetching bookings:', bookingsError);
       throw bookingsError;
     }
+
+    // Bookings where the chef has already marked at least one recipe are closed
+    // by the recipe-wise attendance rule, never automatically here.
+    const partlyMarked = new Set<string>();
+    const openIds = (allBookings || []).map((b) => b.id);
+    for (let i = 0; i < openIds.length; i += 100) {
+      const { data: marks, error: marksErr } = await supabaseAdmin
+        .from('recipe_attendance')
+        .select('booking_id')
+        .in('booking_id', openIds.slice(i, i + 100));
+      if (marksErr) throw marksErr;
+      (marks || []).forEach((m) => partlyMarked.add(m.booking_id));
+    }
+    const bookings = (allBookings || []).filter((b) => !partlyMarked.has(b.id));
 
     if (!bookings || bookings.length === 0) {
       console.log('No confirmed bookings for today');
@@ -151,7 +165,7 @@ Deno.serve(async (req) => {
     const { error: updateBookingsError } = await supabaseAdmin
       .from('bookings')
       .update({ status: 'completed' })
-      .eq('booking_date', today)
+      .in('id', bookings.map((b) => b.id))
       .eq('status', 'confirmed');
 
     if (updateBookingsError) {

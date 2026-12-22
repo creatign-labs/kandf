@@ -4,15 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 import { useParams, Link } from "react-router-dom";
-import { Clock, ChefHat, ArrowLeft, CheckCircle, Loader2 } from "lucide-react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Clock, ChefHat, ArrowLeft, CheckCircle } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "@/hooks/use-toast";
 import { BakeryLoader } from "@/components/BakeryLoader";
 
 const RecipeDetail = () => {
   const { id } = useParams();
-  const queryClient = useQueryClient();
 
   // Fetch recipe from database
   const { data: recipe, isLoading } = useQuery({
@@ -50,73 +48,6 @@ const RecipeDetail = () => {
       return data;
     },
     enabled: !!id,
-  });
-
-  const markCompleteMutation = useMutation({
-    mutationFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user || !id) throw new Error("Not authenticated");
-
-      // Upsert progress
-      const { error } = await supabase
-        .from("student_recipe_progress")
-        .upsert({
-          student_id: user.id,
-          recipe_id: id,
-          status: "completed",
-          completed_at: new Date().toISOString(),
-        }, {
-          onConflict: "student_id,recipe_id",
-        });
-
-      if (error) throw error;
-
-      // Update enrollment progress
-      const { data: enrollment } = await supabase
-        .from("enrollments")
-        .select("id, course_id")
-        .eq("student_id", user.id)
-        .eq("status", "active")
-        .maybeSingle();
-
-      if (enrollment) {
-        // Get recipe IDs linked to this course via the junction table
-        const { data: courseRecipeRows } = await supabase
-          .from("course_recipes")
-          .select("recipe_id")
-          .eq("course_id", enrollment.course_id);
-
-        const courseRecipeIds = (courseRecipeRows || []).map((r: any) => r.recipe_id);
-        const totalCount = courseRecipeIds.length;
-
-        let completedInCourse = 0;
-        if (courseRecipeIds.length > 0) {
-          const { count } = await supabase
-            .from("student_recipe_progress")
-            .select("*", { count: "exact", head: true })
-            .eq("student_id", user.id)
-            .eq("status", "completed")
-            .in("recipe_id", courseRecipeIds);
-          completedInCourse = count || 0;
-        }
-
-        const newProgress = Math.round((completedInCourse / (totalCount || 1)) * 100);
-
-        await supabase
-          .from("enrollments")
-          .update({ progress: newProgress })
-          .eq("id", enrollment.id);
-      }
-    },
-    onSuccess: () => {
-      toast({ title: "Recipe marked as complete!" });
-      queryClient.invalidateQueries({ queryKey: ["recipe-progress", id] });
-      queryClient.invalidateQueries({ queryKey: ["course-recipes"] });
-      queryClient.invalidateQueries({ queryKey: ["my-enrollment"] });
-    },
-    onError: (error: Error) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
-    },
   });
 
   if (isLoading) {
@@ -229,22 +160,11 @@ const RecipeDetail = () => {
             </Card>
           )}
 
-          <div className="flex gap-4">
-            {!isCompleted && (
-              <Button
-                size="lg"
-                className="flex-1"
-                onClick={() => markCompleteMutation.mutate()}
-                disabled={markCompleteMutation.isPending}
-              >
-                {markCompleteMutation.isPending ? (
-                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Saving...</>
-                ) : (
-                  <><CheckCircle className="h-5 w-5 mr-2" />Mark as Complete</>
-                )}
-              </Button>
-            )}
-          </div>
+          {!isCompleted && (
+            <p className="text-sm text-muted-foreground">
+              This recipe is marked Completed automatically when you attend its class and the chef marks you present.
+            </p>
+          )}
         </div>
       </div>
     </div>
